@@ -2,14 +2,16 @@
 
 `homes/profiles/agent-skills/default.nix` defines the shared allowlist:
 `but`, `herdr`, `qmd`, and five selected official Obsidian skills: `defuddle`,
-`json-canvas`, `obsidian-bases`, `obsidian-cli`, and `obsidian-markdown`.
+`json-canvas`, `obsidian-bases`, `obsidian-cli`, and `obsidian-markdown`. It also
+includes `archify` and `archify-pr`.
 `knap` and `obsidian-headless` are deliberately excluded from both the package
 and managed skill links. Home Manager links these common immutable directories
 into `~/.agents/skills/` on all three hosts (discovered by Pi and, where enabled,
 Codex). It also links them into Claude Code's configured `skills/` directory on
 Kellanved and Crokus, and Antigravity CLI's `~/.gemini/config/skills/` on
 Kellanved and Dancer.
-Antigravity gets only these eight common skills, not the community collection. The profile also adopts 38 previously imperative community
+Antigravity gets only these common skills, not the community collection. The
+profile also adopts 38 previously imperative community
 skills, preserving their narrower Claude selection (see below). No duplicate
 links are created in `~/.pi/agent/skills/`. Other, unmanaged skills may coexist.
 
@@ -44,6 +46,17 @@ credentials and vault configuration are not changed. Knap and Obsidian Headless
 are not installed by this profile. No sync/publish service is started and no
 vault is modified. Previously managed excluded skill links disappear on the
 next Home Manager activation; unrelated unmanaged installations are not deleted.
+
+## Archify
+
+`pkgs/archify-skills/default.nix` pins [tt-a1i/archify](https://github.com/tt-a1i/archify)
+and packages its two public skills as siblings so `archify-pr` can find the core
+CLI. The upstream contributor-only skills under `.agents/skills/` are not
+installed. The profile provides Node.js; no npm skill installer is run. Browser
+verification and exports still require a compatible Chrome or Chromium binary.
+Archify's optional upstream update check can be disabled with
+`ARCHIFY_UPDATE_CHECK_DISABLED=1`; upgrade the managed skills by changing the
+Nix pin, not by running an imperative installer.
 
 ## Previously imperative community skills
 
@@ -174,7 +187,9 @@ nix build path:.#checks.x86_64-linux.agent-skills-eval --no-link
 
 The check evaluates links for Kellanved, Dancer, and Crokus, verifies common
 sources, the preserved community Claude selection and no managed Pi-private
-duplicates, and checks native Linux skill files and declared names. For both
+duplicates, and checks native Linux skill files and declared names. It tests
+that both Archify entrypoints work offline and the PR companion resolves the
+bundled core. For both
 Linux homes it checks all 38 community directories against their pinned source
 files, executable permissions, instruction bodies and parsed YAML metadata,
 including the two-visible/36-hidden policy, licenses and provenance. It exercises

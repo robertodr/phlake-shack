@@ -19,9 +19,11 @@ def merge(template, target):
     if "code_mode" in managed.get("features", {}):
         # Preserve explicit user choices and unrelated feature flags.
         config.setdefault("features", tomlkit.table()).setdefault("code_mode", managed["features"]["code_mode"])
-    # Add only our EGM entries. Do not silently replace a native install,
-    # redirect a marketplace, or re-enable a plugin disabled by the owner.
-    for section, name in (("marketplaces", "egm"), ("plugins", "egm@egm")):
+    # Register only HM-managed plugins. Preserve native installs and explicit disables.
+    for section, name in (
+        ("marketplaces", "egm"), ("plugins", "egm@egm"),
+        ("marketplaces", "sonar"), ("plugins", "sonarqube@sonar"),
+    ):
         entry = managed.get(section, {}).get(name)
         if entry is None:
             continue
@@ -29,11 +31,15 @@ def merge(template, target):
         if name not in table:
             table[name] = entry
         elif section == "marketplaces" and any(table[name].get(k) != v for k, v in entry.items()):
-            sys.exit("Existing Codex egm marketplace differs; reconcile before activation")
+            sys.exit(f"Existing Codex {name} marketplace differs; reconcile before activation")
     for name, fields in managed["mcp_servers"].items():
         server = servers.setdefault(name, tomlkit.table())
         for key, value in fields.items():
-            if server.get(key) != value:
+            if key == "enabled" and value is True:
+                # Codex defaults to enabled and omits true when rewriting MCP entries.
+                if key in server and server[key] is not True:
+                    del server[key]
+            elif server.get(key) != value:
                 server[key] = value
     result = tomlkit.dumps(config)
     if result == original:

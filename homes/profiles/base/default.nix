@@ -1,6 +1,7 @@
 {
   pkgs,
   lib,
+  pkgsUnstable,
   config,
   ...
 }:
@@ -79,6 +80,7 @@ in
 
         ffmpeg
         ghostscript
+        pkgsUnstable.glow
         imagemagick
         jless
         pdf2svg

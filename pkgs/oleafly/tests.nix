@@ -1,7 +1,10 @@
 {
+  lib,
   runCommand,
   desktop-file-utils,
   jq,
+  patchelf,
+  sqlite,
   package,
 }:
 
@@ -10,6 +13,7 @@ runCommand "oleafly-install-check"
     nativeBuildInputs = [
       desktop-file-utils
       jq
+      patchelf
     ];
   }
   ''
@@ -22,14 +26,47 @@ runCommand "oleafly-install-check"
     ${package}/bin/oleafly --version | grep -F '${package.version}'
     test -x ${package}/bin/oleafly-desktop
     test -x ${package}/bin/oleafly-cli
+    docDir="${package}/share/doc/oleafly"
+    bundleLicenses="${package}/lib/Oleafly/resources/licenses"
+    for notice in LICENSE NOTICE THIRD_PARTY_LICENSES.md; do
+      cmp "${package.src}/$notice" "$docDir/$notice"
+    done
+    grep -F 'Update Oleafly through Nix' "$docDir/NIXPKGS.md"
+    cmp "$docDir/NIXPKGS.md" "$bundleLicenses/NIXPKGS.md"
+    cmp "$docDir/pandoc-COPYING.md" "$bundleLicenses/pandoc-COPYING.md"
+    test -s "$docDir/pandoc-COPYING.md"
+    test ! -e "$bundleLicenses/pandoc-3.9.0.2-SOURCE.md"
+    test ! -e "$bundleLicenses/tinymist-0.15.8-LICENSE"
+
     for notice in d2/LICENSE harper.js/LICENSE pdfjs-dist/LICENSE \
       pdfjs-dist/wasm/LICENSE_JBIG2 pdfjs-dist/wasm/LICENSE_OPENJPEG \
-      pdfjs-dist/wasm/LICENSE_QCMS SOURCES.md; do
-      test -s "${package}/share/doc/oleafly/third-party/$notice"
+      pdfjs-dist/wasm/LICENSE_QCMS SOURCES.md \
+      excalidraw/{LICENSE,harfbuzzjs-LICENSE,harfbuzz-COPYING,fonteditor-core-LICENSE,woff2-LICENSE,brotli-LICENSE} \
+      hunspell-asm/{LICENSE,hunspell-NOTICE,hunspell-COPYING,hunspell-COPYING.LESSER,hunspell-COPYING.MPL} \
+      pica/LICENSE csl/README.md unimath/LPPL-1.3c.txt \
+      excalidraw/fonts/{README.md,Cascadia-OFL.txt,LiberationSans-OFL.txt,Assistant-OFL.txt,Lilita-OFL.txt,Nunito-OFL.txt,Virgil-OFL.md,Xiaolai-OFL.txt} \
+      dictionaries/{de_DE,en_AU,en_GB,en_US,fr_FR}/LICENSE; do
+      test -s "$docDir/third-party/$notice"
+    done
+    vendorEndpoint=$(jq -er '.plugins.updater.endpoints[0]' "${package.src}/src-tauri/tauri.conf.json")
+    # Scan the actual Tauri ELF, not the GApps wrapper.
+    if grep -aFq "$vendorEndpoint" "${package}/bin/.oleafly-desktop-wrapped"; then
+      echo 'Vendor updater endpoint embedded in the desktop binary' >&2
+      exit 1
+    fi
+    # Both installed ELFs must link to the shared SQLite from this package set.
+    for binary in "${package}/bin/.oleafly-"{desktop,cli}-wrapped; do
+      patchelf --print-needed "$binary" | grep -Ex 'libsqlite3[.]so([.][0-9]+)*'
+      patchelf --print-rpath "$binary" | tr ':' '\n' | grep -Fx '${lib.getLib sqlite}/lib'
     done
     find ${package}/share/applications -name '*.desktop' -print0 \
       | xargs -0 -r desktop-file-validate
 
+    # The sidecars must stay direct symlinks into their own Nix closures.
+    for tool in tectonic typst pandoc; do
+      test -L "${package}/libexec/oleafly/$tool"
+    done
+    test -L "${package}/bin/tectonic-biber"
     ${package}/libexec/oleafly/tectonic --version
     ${package}/libexec/oleafly/typst --version
     ${package}/bin/tectonic-biber --version

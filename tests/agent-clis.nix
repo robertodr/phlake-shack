@@ -13,6 +13,27 @@ let
     lib.mapAttrs' (_: file: lib.nameValuePair file.target file) (
       lib.filterAttrs (_: file: file.enable) home.config.home.file
     );
+  sonarCli = home: lib.findFirst (p: lib.getName p == "sonarqube-cli") null home.config.home.packages;
+  sonarMcpEnabled = host: host != "dancer";
+  checkMcp =
+    mode: home:
+    let
+      files = managed home;
+    in
+    ''
+      ${lib.getExe pkgs.python3} ${./agent-clis-mcp.test.py} ${mode} \
+        ${lib.getExe home.pkgs.llm-agents.codegraph} ${lib.getExe (sonarCli home)} \
+        ${home.config.home.file.".codex/config.toml".source} \
+        ${files.".gemini/config/mcp_config.json".source} \
+        ${files.".pi/agent/mcp.json".source} \
+        ${lib.optionalString home.config.programs.claude-code.enable "${home.config.programs.claude-code.finalPackage}/bin/claude"}
+    '';
+  kellanvedMcpOptOut = linux.kellanved // {
+    config =
+      (self.nixosConfigurations.kellanved.extendModules {
+        modules = [ { home-manager.users.roberto.profiles.agent-clis.sonarqube.mcp.enable = false; } ];
+      }).config.home-manager.users.roberto;
+  };
   checks = lib.mapAttrs (
     host: home:
     let
@@ -24,12 +45,17 @@ let
       codex = host != "crokus";
       antigravity = host != "crokus";
       claude = host != "dancer";
+      piSonarqube = lib.findFirst (lib.hasInfix "-sonarqube-agent-plugins-") null (
+        lib.filter builtins.isString programs.pi-coding-agent.settings.packages
+      );
       noTree =
         root:
         !lib.any (target: target == root || lib.hasPrefix "${root}/" target) (builtins.attrNames files);
       checksForHome = {
         packages =
           installed agents.rtk
+          && installed agents.annot
+          && installed agents.plannotator
           && !installed agents.claude-code
           && programs.codex.enable == codex
           && (!codex || programs.codex.package == agents.codex)
@@ -57,10 +83,26 @@ let
           && (files ? ".gemini/config/plugins/egm") == antigravity
           && (files ? ".codex/plugins/cache/egm") == codex
           && (files ? ".codex/marketplaces/egm") == codex
-          && map (p: p.name) programs.claude-code.plugins == lib.optional claude pin
+          && lib.count (p: p.name == pin) programs.claude-code.plugins == (if claude then 1 else 0)
           && (
-            host != "kellanved" || programs.claude-code.plugins == [ files.".gemini/config/plugins/egm".source ]
+            host != "kellanved"
+            || builtins.elem files.".gemini/config/plugins/egm".source programs.claude-code.plugins
           );
+        sonarqube =
+          home.config.profiles.agent-clis.sonarqube.enable
+          && sonarCli home != null
+          && piSonarqube != null
+          && (files ? ".gemini/config/plugins/sonarqube") == antigravity
+          && (files ? ".codex/plugins/cache/sonar") == codex
+          && (files ? ".codex/marketplaces/sonar") == codex
+          && (programs.codex.settings.plugins."sonarqube@sonar".enabled or false) == codex
+          && ((programs.codex.settings.marketplaces or { }) ? sonar) == codex
+          &&
+            map toString (
+              lib.filter (p: lib.hasPrefix "sonarqube-agent-plugins-" p.name) programs.claude-code.plugins
+            ) == lib.optional claude piSonarqube
+          && (!antigravity || toString files.".gemini/config/plugins/sonarqube".source == piSonarqube)
+          && (!codex || toString files.".codex/marketplaces/sonar".source == piSonarqube);
         disabled-files =
           (codex || noTree ".codex")
           && (antigravity || noTree ".gemini")
@@ -83,6 +125,19 @@ let
         );
         mcp =
           programs.mcp.enable
+          && (programs.mcp.servers ? sonarqube) == sonarMcpEnabled host
+          && (
+            !sonarMcpEnabled host
+            || (
+              programs.mcp.servers.sonarqube.command == lib.getExe (sonarCli home)
+              &&
+                programs.mcp.servers.sonarqube.args == [
+                  "run"
+                  "mcp"
+                  "--read-only"
+                ]
+            )
+          )
           && programs.codex.enableMcpIntegration == codex
           && programs.claude-code.enableMcpIntegration == claude
           && !programs.antigravity-cli.enableMcpIntegration
@@ -111,6 +166,7 @@ pkgs.runCommand "agent-clis" { } ''
       host: home:
       let
         files = managed home;
+        jq = lib.getExe pkgs.jq;
       in
       ''
         echo 'Checking ${host} MCP registrations'
@@ -131,8 +187,16 @@ pkgs.runCommand "agent-clis" { } ''
         cp "$CODEX_HOME/config.toml" before
         merge
         cmp before "$CODEX_HOME/config.toml"
+        ${lib.optionalString (host == "kellanved") ''
+          echo 'Checking SonarQube MCP opt-out'
+          ${checkMcp "disabled" kellanvedMcpOptOut}
+          ${kellanvedMcpOptOut.config.home.activation.codexWritableConfig.data}
+          ${lib.getExe home.pkgs.llm-agents.codex} mcp get sonarqube --json | ${jq} -e '.enabled == false'
+          merge
+          cmp before "$CODEX_HOME/config.toml"
+        ''}
+        mkdir -p "$CODEX_HOME/marketplaces" "$CODEX_HOME/plugins/cache" "$HOME/.gemini/config/plugins"
         ${lib.optionalString home.config.profiles.agent-clis.egm.enable ''
-          mkdir -p "$CODEX_HOME/marketplaces" "$CODEX_HOME/plugins/cache" "$HOME/.gemini/config/plugins"
           bundle=${files.".codex/marketplaces/egm".source}
           ln -s "$bundle" "$CODEX_HOME/marketplaces/egm"
           ln -s ${files.".codex/plugins/cache/egm".source} "$CODEX_HOME/plugins/cache/egm"
@@ -145,12 +209,31 @@ pkgs.runCommand "agent-clis" { } ''
           ${home.config.programs.antigravity-cli.package}/bin/agy plugin list --json | ${lib.getExe pkgs.jq} -e '
             map(select(.name == "egm" and .enabled)) | length == 1 and (.[0].agents | index("egm-codebase-details") != null)'
         ''}
-        ${lib.getExe pkgs.python3} ${./agent-clis-mcp.test.py} \
-          ${lib.getExe home.pkgs.llm-agents.codegraph} \
-          ${home.config.home.file.".codex/config.toml".source} \
-          ${files.".gemini/config/mcp_config.json".source} \
-          ${files.".pi/agent/mcp.json".source} \
-          ${lib.optionalString home.config.programs.claude-code.enable "${home.config.programs.claude-code.finalPackage}/bin/claude"}
+        echo 'Checking ${host} SonarQube plugin discovery'
+        bundle=${files.".codex/marketplaces/sonar".source}
+        ln -s "$bundle" "$CODEX_HOME/marketplaces/sonar"
+        ln -s ${files.".codex/plugins/cache/sonar".source} "$CODEX_HOME/plugins/cache/sonar"
+        ln -s ${files.".gemini/config/plugins/sonarqube".source} "$HOME/.gemini/config/plugins/sonarqube"
+        sed -i "s|${home.config.home.homeDirectory}/.codex/marketplaces/sonar|$CODEX_HOME/marketplaces/sonar|g" "$CODEX_HOME/config.toml"
+        ${lib.getExe home.pkgs.llm-agents.codex} plugin list --json --marketplace sonar | ${jq} -e '
+          .installed | any(.pluginId == "sonarqube@sonar" and .enabled and .marketplaceSource.sourceType == "local")'
+        version=$(${jq} -er .version "$bundle/.codex-plugin/plugin.json")
+        test "$(realpath "$CODEX_HOME/plugins/cache/sonar/sonarqube/$version/skills/sonar-quality-gate/SKILL.md")" \
+          = "$bundle/skills/sonar-quality-gate/SKILL.md"
+        ${home.config.programs.antigravity-cli.package}/bin/agy plugin list --json | ${jq} -e '
+          any(.name == "sonarqube" and .enabled and (.skills | index("sonar-quality-gate") != null))'
+        ${lib.optionalString home.config.programs.claude-code.enable ''
+          CLAUDE_CONFIG_DIR="$HOME/.claude" ${lib.getExe home.config.programs.claude-code.finalPackage} plugin list --json | ${jq} -e '
+            any(.id == "sonarqube@inline" and .enabled)'
+        ''}
+        export PI_CODING_AGENT_DIR="$HOME/.pi/agent"
+        mkdir -p "$PI_CODING_AGENT_DIR"
+        ${jq} -n --arg bundle "$bundle" '{packages: [$bundle]}' > "$PI_CODING_AGENT_DIR/settings.json"
+        printf '%s\n' '{"type":"get_commands"}' | \
+          ${lib.getExe home.config.programs.pi-coding-agent.package} --offline --no-session --mode rpc | ${jq} -e '
+            select(.command == "get_commands") | .data.commands | any(.name == "skill:sonar-quality-gate")'
+        ${lib.getExe (sonarCli home)} --version | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+        ${checkMcp (if sonarMcpEnabled host then "enabled" else "disabled") home}
       ''
     ) linux
   )}

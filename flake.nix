@@ -203,9 +203,7 @@
         ];
       };
 
-      packages = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (packageSystem: {
-        oleafly = nixpkgs.legacyPackages.${packageSystem}.callPackage ./pkgs/oleafly { };
-      });
+      packages.${system}.oleafly = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/oleafly { };
 
       devShells.${system}.default = nixpkgs.legacyPackages.${system}.mkShell {
         packages = [ preCommitCheck.config.package ] ++ preCommitCheck.enabledPackages;

@@ -2,12 +2,18 @@
   lib,
   stdenv,
   stdenvNoCC,
+  bash,
+  bubblewrap,
+  cacert,
+  cascadia-code,
+  closureInfo,
+  coreutils,
+  curl,
   rustPlatform,
   applyPatches,
   runCommand,
   fetchFromGitHub,
   fetchurl,
-  fetchpatch,
   fetchPnpmDeps,
   pnpm_11,
   pnpmConfigHook,
@@ -18,6 +24,7 @@
   jq,
   wrapGAppsHook3,
   glib-networking,
+  libayatana-appindicator,
   dbus,
   webkitgtk_4_1,
   openssl,
@@ -30,7 +37,37 @@
   typst,
   tinymist,
   texlab,
+  liberation_ttf_v2,
+  woff2,
 }:
+
+let
+  bundledNotices = import ./bundled-notices.nix { inherit fetchurl; };
+  taskPrograms = [
+    bash
+    coreutils
+    curl
+    git
+    nodejs_24
+  ];
+  taskClosure = closureInfo {
+    rootPaths = taskPrograms ++ [
+      cacert
+      tectonic
+      biber-for-tectonic
+      pandoc
+      typst
+    ];
+  };
+  sandboxEnv = {
+    OLEAFLY_NIX_SANDBOX_BWRAP = lib.getExe bubblewrap;
+    OLEAFLY_NIX_SANDBOX_CLOSURE = "${taskClosure}/store-paths";
+    OLEAFLY_NIX_SANDBOX_SHELL = "${bash}/bin/sh";
+    OLEAFLY_NIX_SANDBOX_TRUE = lib.getExe' coreutils "true";
+    OLEAFLY_NIX_SANDBOX_PATH = lib.makeBinPath taskPrograms;
+    OLEAFLY_NIX_SANDBOX_CERTS = "${cacert}/etc/ssl/certs/ca-bundle.crt";
+  };
+in
 
 assert lib.assertMsg (lib.all (version: builtins.match "[0-9]+[.][0-9]+[.][0-9]+" version != null) [
   typst.version
@@ -44,31 +81,26 @@ assert lib.assertMsg (
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "oleafly";
-  version = "0.4.13";
+  version = "0.4.14";
+
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "Oleafly";
     repo = "Oleafly";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-cI10egK+vCa/EikHnZfoyBp4NQILl9qV3x1gm+im8H4=";
+    hash = "sha256-H3Sob21wyN+OZF6ihMe6mvRIqYiUT8VVp5q2c1rMuQU=";
   };
 
   patches = [
-    # Upstream #519 landed after v0.4.13. Drop this backport at the next release.
-    (fetchpatch {
-      name = "oleafly-external-language-servers-519.patch";
-      url = "https://api.github.com/repos/Oleafly/Oleafly/commits/2b0070cae77ed85402ad5fccfae8e632adc5e996";
-      curlOptsList = [
-        "-H"
-        "Accept: application/vnd.github.diff"
-      ];
-      excludes = [ "CHANGELOG.md" ];
-      hash = "sha256-BLqoykWcMXe8HQ3Jdktrmx1YpejoggZH4uXymHKcDQQ=";
-    })
     ./writable-template-copies.patch
+    ./nix-managed-updater.patch
+    ./nix-quick-capture.patch
+    ./nix-sandbox-runtime.patch
+    ./sqlite-foreign-keys.patch
   ];
 
-  cargoHash = "sha256-FiCR7O2stRdJTiyvqQ/eply0M2FYhQFOt10elek6P5Q=";
+  cargoHash = "sha256-xvfYV4Oxoojw2HPLJflcrVhu59Pv1N8i+00nt+Y642M=";
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
@@ -89,6 +121,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
     openssl
     webkitgtk_4_1
     glib-networking
+    # Tauri's deb bundler looks up the tray library via pkg-config.
+    libayatana-appindicator
     sqlite
   ];
 
@@ -96,9 +130,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
     cp ${finalAttrs.passthru.toolchainCatalog} src-tauri/resources/typst-toolchain.json
 
     # The frontend is built separately so Rust packaging changes do not rebuild it.
-    jq '.build.beforeBuildCommand = "" | .bundle.createUpdaterArtifacts = false' \
+    jq '.build.beforeBuildCommand = "" | .bundle.createUpdaterArtifacts = false | del(.plugins.updater)' \
       src-tauri/tauri.conf.json > tauri.conf.json.tmp
     mv tauri.conf.json.tmp src-tauri/tauri.conf.json
+
+    # These describe vendor binaries that are not shipped by this package.
+    rm src-tauri/resources/licenses/{pandoc-3.9.0.2-SOURCE.md,tinymist-0.15.8-LICENSE}
 
     # The upstream launcher dispatches command-line arguments to the CLI.
     substituteInPlace src-tauri/linux/oleafly \
@@ -122,12 +159,17 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   # Upstream uses a single codegen unit and fat LTO for bundle size. Thin LTO
   # permits parallel code generation for this large desktop crate.
-  env = {
+  env = sandboxEnv // {
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
     CARGO_PROFILE_RELEASE_LTO = "thin";
+    LIBSQLITE3_SYS_USE_PKG_CONFIG = true;
+    OLEAFLY_NIX_MANAGED_UPDATES = "1";
+    OLEAFLY_NIX_DESKTOP_LAUNCHER = "${placeholder "out"}/bin/oleafly-desktop";
   };
 
   passthru = {
+    sandboxEnvironment = sandboxEnv;
+
     patchedSource = applyPatches {
       name = "oleafly-patched-source-${finalAttrs.version}";
       inherit (finalAttrs) src patches;
@@ -158,18 +200,18 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
       install = callPackage ./tests.nix {
         package = finalAttrs.finalPackage;
+        inherit sqlite;
       };
     };
 
     frontend = stdenvNoCC.mkDerivation {
       pname = "oleafly-frontend";
-      inherit (finalAttrs) version pnpmDeps;
       # Keep Rust-only fixes out of the frontend's cache key.
-      src = applyPatches {
-        name = "oleafly-patched-source-${finalAttrs.version}";
-        inherit (finalAttrs) src;
-        patches = [ (builtins.head finalAttrs.patches) ];
-      };
+      inherit (finalAttrs) version src pnpmDeps;
+      patches = [
+        ./nix-managed-updater-ui.patch
+        ./generic-llamacpp-icon.patch
+      ];
       env = {
         NODE_OPTIONS = "--max-old-space-size=8192";
       };
@@ -177,10 +219,31 @@ rustPlatform.buildRustPackage (finalAttrs: {
         nodejs_24
         pnpm_11
         pnpmConfigHook
+        woff2
       ];
       buildPhase = ''
         runHook preBuild
-        pnpm build
+
+        # Excalidraw's copies carry ambiguous vendor notices in their name
+        # tables. Use the same families from Nixpkgs' OFL releases instead.
+        fonts=node_modules/@excalidraw/excalidraw/dist/prod/fonts
+        mkdir -p "$TMPDIR/drawing-fonts"
+        for family in CascadiaCode LiberationSans; do
+          case "$family" in
+            CascadiaCode) source=${cascadia-code}/share/fonts/truetype ;;
+            LiberationSans) source=${liberation_ttf_v2}/share/fonts/truetype ;;
+          esac
+          cp "$source/$family-Regular.ttf" "$TMPDIR/drawing-fonts/$family-Regular.ttf"
+          woff2_compress "$TMPDIR/drawing-fonts/$family-Regular.ttf"
+        done
+        test -f "$fonts/Cascadia/CascadiaCode-Regular.woff2"
+        test -f "$fonts/Liberation/LiberationSans-Regular.woff2"
+        install -m644 "$TMPDIR/drawing-fonts/CascadiaCode-Regular.woff2" "$fonts/Cascadia/"
+        install -m644 "$TMPDIR/drawing-fonts/LiberationSans-Regular.woff2" "$fonts/Liberation/"
+
+        VITE_OLEAFLY_NIX_MANAGED_UPDATES=1 pnpm build
+        cmp "$TMPDIR/drawing-fonts/CascadiaCode-Regular.woff2" dist/excalidraw/fonts/Cascadia/CascadiaCode-Regular.woff2
+        cmp "$TMPDIR/drawing-fonts/LiberationSans-Regular.woff2" dist/excalidraw/fonts/Liberation/LiberationSans-Regular.woff2
         runHook postBuild
       '';
       doCheck = true;
@@ -192,7 +255,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
           src/lib/analysis/tinymist-matching.test.ts \
           src/lib/analysis/language-service-controller.test.ts \
           src/lib/language-service/tauri-transport.validation.test.ts \
-          src/lib/skills.test.ts
+          src/lib/skills.test.ts \
+          src/lib/updater.test.ts \
+          src/components/layout/UpdateChecker.test.tsx \
+          src/components/layout/UpdateWindow.test.tsx \
+          src/components/ai/ProviderLogo.test.tsx
         # Agent Skills names must match their immutable resource directories.
         node --input-type=module <<'JS'
         import assert from 'node:assert/strict';
@@ -209,6 +276,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
         console.log('Validated ' + skills.length + ' bundled Agent Skills names');
         JS
         (cd node_modules && sha256sum --check ${./wasm.sha256})
+        node ${./check-wasm.mjs} dist ${./wasm.sha256} ${./wasm-inline.sha256}
+        grep -rlF 'Update Oleafly through Nix' dist/assets --include='*.js'
+        if grep -rlF 'M600 392L504.249 558L504.137' dist/assets --include='*.js'; then
+          echo 'Unexpected llama.cpp brand mark in frontend output' >&2
+          exit 1
+        fi
         runHook postCheck
       '';
       installPhase = ''
@@ -216,9 +289,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
         cp -r dist "$out"
 
         # Preserve notices for the npm-distributed WebAssembly components.
-        for component in harper.js pdfjs-dist; do
+        for component in harper.js hunspell-asm pdfjs-dist; do
           install -Dm644 "node_modules/$component/LICENSE" "$out/third-party/$component/LICENSE"
         done
+        install -Dm644 node_modules/.pnpm/pica@7.1.1/node_modules/pica/LICENSE \
+          "$out/third-party/pica/LICENSE"
         for folder in wasm cmaps iccs standard_fonts; do
           mkdir -p "$out/third-party/pdfjs-dist/$folder"
           install -m644 node_modules/pdfjs-dist/$folder/LICENSE* \
@@ -230,7 +305,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   };
 
-  # Run upstream's fake-server tests and a real Nix-store-path resolver check.
+  # Exercise the resolver against builder-owned binaries and probe the Nix-store tools.
   # The rest of the desktop suite includes GUI/network integration tests.
   doCheck = true;
   nativeCheckInputs = [ nodejs_24 ];
@@ -246,13 +321,25 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ) finalAttrs.passthru.languageServerEnvironment
     )}
   '';
-  cargoTestFlags = [
-    "--lib"
+  cargoTestFlags = [ "--lib" ];
+  checkFlags = [
+    "acp::tests::store::"
+    "daemon_handoff::tests::nix_background_helper_uses_the_wrapped_desktop"
     "language_service::external::"
+    "library_db::tests::thread_mirrors_resync_list_search_and_archive"
+    "quick_capture::tests::nix_quick_capture_uses_the_wrapped_desktop"
+    "updater::tests::nix_managed_update_commands_reject_without_a_plugin"
+    "usage_report::tests::legacy_rows_migrate_without_inventing_cache_counters"
   ];
+
+  # Only the application needs GApps; leave the tool symlinks intact so the
+  # sandbox can resolve directly into the read-only task runtime closure.
+  dontWrapGApps = true;
 
   preFixup = ''
     gappsWrapperArgs+=(
+      # The Linux tray loads AppIndicator by soname at runtime.
+      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ libayatana-appindicator ]}
       --prefix PATH : ${
         lib.makeBinPath [
           git
@@ -269,18 +356,40 @@ rustPlatform.buildRustPackage (finalAttrs: {
     )
   '';
 
+  postFixup = ''
+    wrapGApp "$out/bin/oleafly-desktop"
+    wrapGApp "$out/bin/oleafly-cli"
+  '';
+
   postInstall = ''
-    install -Dm644 LICENSE "$out/share/doc/oleafly/LICENSE"
+    docDir="$out/share/doc/oleafly"
+    mkdir -p "$docDir"
+    install -m644 LICENSE NOTICE THIRD_PARTY_LICENSES.md "$docDir/"
     install -Dm644 src-tauri/resources/typst-toolchain.json "$out/share/oleafly/typst-toolchain.json"
-    cp -r --no-preserve=mode ${finalAttrs.passthru.frontend}/third-party "$out/share/doc/oleafly/"
-    install -Dm644 ${./wasm-sources.md} "$out/share/doc/oleafly/third-party/SOURCES.md"
-    install -Dm644 ${
-      fetchurl {
-        # @terrastruct/d2's npm tarball omits its license file.
-        url = "https://raw.githubusercontent.com/terrastruct/d2/581c91096b62d644fb5168313142c836b7e68e74/LICENSE.txt";
-        hash = "sha256-Uk00vJ5o80A+yP7iY1SHSJVv0Slz0Lv+yWcSQZJxWwk=";
-      }
-    } "$out/share/doc/oleafly/third-party/d2/LICENSE"
+    cp -r --no-preserve=mode ${finalAttrs.passthru.frontend}/third-party "$docDir/"
+    install -Dm644 ${./wasm-sources.md} "$docDir/third-party/SOURCES.md"
+    ${lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (
+        path: notice: ''install -Dm644 ${notice} "$docDir/third-party/"${lib.escapeShellArg path}''
+      ) bundledNotices
+    )}
+    install -Dm644 public/dictionaries/README.md "$docDir/third-party/dictionaries/README.md"
+    install -m644 "$docDir/third-party/hunspell-asm/hunspell-COPYING" \
+      "$docDir/third-party/dictionaries/de_DE/GPL-3.0.txt"
+    install -Dm644 public/latex-intelligence/manifest.json "$docDir/third-party/unimath/manifest.json"
+    install -Dm644 ${liberation_ttf_v2}/share/doc/liberation-fonts-${liberation_ttf_v2.version}/LICENSE \
+      "$docDir/third-party/excalidraw/fonts/LiberationSans-OFL.txt"
+    install -Dm644 ${./font-notices.md} "$docDir/third-party/excalidraw/fonts/README.md"
+    mkdir -p "$docDir/third-party/csl"
+    install -m644 src/assets/csl/{README.md,*.csl} "$docDir/third-party/csl/"
+
+    # Preserve the original upstream notices, with a separate Nix distribution addendum.
+    tar -xOf ${pandoc.src} pandoc-cli-${pandoc.version}/COPYING.md > "$docDir/pandoc-COPYING.md"
+    substitute ${./nixpkgs-notices.md} "$docDir/NIXPKGS.md" \
+      --subst-var-by pandocVersion ${lib.escapeShellArg pandoc.version} \
+      --subst-var-by tinymistVersion ${lib.escapeShellArg tinymist.version}
+    install -Dm644 "$docDir/NIXPKGS.md" "$out/lib/Oleafly/resources/licenses/NIXPKGS.md"
+    install -Dm644 "$docDir/pandoc-COPYING.md" "$out/lib/Oleafly/resources/licenses/pandoc-COPYING.md"
     substituteInPlace \
       "$out"/share/applications/*.desktop \
       "$out"/share/kio/servicemenus/*.desktop \
@@ -302,18 +411,21 @@ rustPlatform.buildRustPackage (finalAttrs: {
     description = "Desktop workspace for writing research papers in LaTeX, Typst, and Markdown";
     homepage = "https://oleafly.com";
     changelog = "https://github.com/Oleafly/Oleafly/releases/tag/v${finalAttrs.version}";
-    license = lib.licenses.agpl3Plus;
+    license = with lib.licenses; [
+      agpl3Plus # Application
+      cc-by-sa-30 # CSL styles
+      lppl13c # Modified unimathsymbols catalog (LPPL 1.3 or later)
+      ofl # Bundled fonts
+      gpl3Only # German dictionary (GPL-2.0 or GPL-3.0)
+      mpl20 # French dictionary
+    ];
     # Rust/TypeScript are built here; npm supplies the documented WASM assets.
     sourceProvenance = with lib.sourceTypes; [
       fromSource
       binaryBytecode
     ];
     maintainers = [ lib.maintainers.robertodr ];
-    # ARM64 evaluates, but has not yet been built or runtime-tested.
-    platforms = [
-      "x86_64-linux"
-      "aarch64-linux"
-    ];
+    platforms = [ "x86_64-linux" ];
     mainProgram = "oleafly";
   };
 })
