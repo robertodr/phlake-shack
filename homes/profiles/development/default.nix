@@ -20,10 +20,12 @@
       global
       gnumake
       graphviz
+      llm-agents.annot
       llm-agents.but
       llm-agents.codegraph
       llm-agents.coderabbit-cli
       llm-agents.pi-acp
+      llm-agents.plannotator
       llm-agents.qmd
       llm-agents.rtk
       llm-agents.skills

@@ -54,6 +54,8 @@ let
       checksForHome = {
         packages =
           installed agents.rtk
+          && installed agents.annot
+          && installed agents.plannotator
           && !installed agents.claude-code
           && programs.codex.enable == codex
           && (!codex || programs.codex.package == agents.codex)
