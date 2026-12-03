@@ -15,6 +15,9 @@ let
   obsidianSkills = pkgs.callPackage ../../../pkgs/obsidian-skills {
     inherit (pkgsUnstable) installAgentSkills;
   };
+  archifySkills = pkgs.callPackage ../../../pkgs/archify-skills {
+    inherit (pkgsUnstable) installAgentSkills;
+  };
   communitySkills = pkgs.callPackage ../../../pkgs/community-skills {
     inherit (pkgsUnstable) installAgentSkills;
   };
@@ -26,7 +29,10 @@ let
     herdr = "${config.programs.herdr.package}/share/skills/herdr/herdr";
     qmd = "${pkgs.llm-agents.qmd}/share/skills/qmd/qmd";
   }
-  // lib.genAttrs obsidianSkills.skillNames (name: "${obsidianSkills}/share/skills/${name}/${name}");
+  // lib.genAttrs obsidianSkills.skillNames (name: "${obsidianSkills}/share/skills/${name}/${name}")
+  // lib.genAttrs archifySkills.skillNames (
+    name: "${archifySkills}/share/skills/archify-skills/${name}"
+  );
   destinations = {
     ".agents/skills" = commonSkills // communitySources;
   }
@@ -41,8 +47,10 @@ let
   };
 in
 {
-  # The Defuddle skill invokes this CLI; keep it declarative rather than using npm.
-  home.packages = [ pkgs.defuddle ];
+  home.packages = [
+    pkgs.defuddle # Defuddle skill CLI.
+    pkgs.nodejs # Archify's bundled scripts run directly with Node.
+  ];
 
   # Pi discovers ~/.agents/skills itself, without Pi-private duplicate links.
   # Keep the common skills shared and preserve the migrated Claude selection.

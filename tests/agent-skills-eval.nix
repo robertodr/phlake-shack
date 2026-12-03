@@ -18,7 +18,11 @@ let
   homes = linuxHomes // {
     crokus = self.homeConfigurations."robertoeikas@crokus".config;
   };
-  skillNames = [
+  archifyNames = [
+    "archify"
+    "archify-pr"
+  ];
+  skillNames = archifyNames ++ [
     "but"
     "herdr"
     "qmd"
@@ -62,6 +66,7 @@ let
         shared = files.".agents/skills/${name}" or null;
         gemini = files.".gemini/config/skills/${name}" or null;
         claude = files."${claudeDir}/skills/${name}" or null;
+        package = if builtins.elem name archifyNames then "archify-skills" else name;
       in
       {
         name = "${host}-${name}-shared-skill";
@@ -91,7 +96,7 @@ let
               && !claude.recursive
               && !claude.force
           )
-          && lib.hasSuffix "/share/skills/${name}/${name}" (toString shared.source)
+          && lib.hasSuffix "/share/skills/${package}/${name}" (toString shared.source)
           && !(files ? ".pi/agent/skills/${name}")
           && !(files ? "${piDir}/skills/${name}");
       }
@@ -126,6 +131,10 @@ let
       {
         name = "${host}-defuddle-cli-installed";
         pass = lib.any (package: lib.getName package == "defuddle") home.home.packages;
+      }
+      {
+        name = "${host}-archify-node-installed";
+        pass = lib.any (package: lib.getName package == "nodejs") home.home.packages;
       }
       {
         name = "${host}-no-legacy-gitbutler-skill";
@@ -250,6 +259,25 @@ pkgs.runCommand "agent-skills"
         ${lib.getExe defuddle} parse "$PWD/defuddle.html" -p title | grep -F 'Offline Defuddle fixture'
         test ! -e ${skillsRoot}/knap
         test ! -e ${skillsRoot}/obsidian-headless
+      ''
+    ) (builtins.attrNames linuxHomes)}
+    # With an empty home, the companion must find its sibling in the package.
+    ${lib.concatMapStringsSep "\n" (
+      host:
+      let
+        home = linuxHomes.${host};
+        core = home.home.file.".agents/skills/archify".source;
+        companion = home.home.file.".agents/skills/archify-pr".source;
+        node = lib.findFirst (package: lib.getName package == "nodejs") null home.home.packages;
+      in
+      ''
+        test -s ${core}/references/pr-review.md
+        test -s ${core}/modules/code-analysis/docs/USAGE.md
+        mkdir -p ${host}-archify-home
+        export HOME="$PWD/${host}-archify-home" ARCHIFY_UPDATE_CHECK_DISABLED=1
+        ${lib.getExe node} ${core}/bin/archify.mjs --help > ${host}-archify-help
+        ${lib.getExe node} ${companion}/bin/archify-pr.mjs --help > ${host}-archify-pr-help
+        cmp ${host}-archify-help ${host}-archify-pr-help
       ''
     ) (builtins.attrNames linuxHomes)}
     # GitButler's supporting reference documents must survive packaging too.
