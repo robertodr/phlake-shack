@@ -14,6 +14,7 @@ in
   imports = [
     ./egm.nix
     ./rtk-hooks.nix
+    ./sonarqube.nix
     ./agy-sandbox.nix
   ];
 

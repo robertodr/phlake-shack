@@ -42,6 +42,7 @@ in
     codeMode.enable = true;
     egm.enable = true;
     rtkHooks.enable = true;
+    sonarqube.enable = true;
   };
 
   programs = {
