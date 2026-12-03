@@ -1,17 +1,11 @@
 # External language-server support
 
-Oleafly v0.4.13 includes the Agent Skills naming fixes from
-[Oleafly #488](https://github.com/Oleafly/Oleafly/issues/488).
-External language-server support merged **after** that release in
+Oleafly v0.4.14 ships external language-server support from
 [Oleafly #519](https://github.com/Oleafly/Oleafly/pull/519), resolving
-[#470](https://github.com/Oleafly/Oleafly/issues/470).
-
-The derivation backports upstream commit
-`2b0070cae77ed85402ad5fccfae8e632adc5e996` with a hash-pinned `fetchpatch`.
-Only the changelog hunks are excluded because they target unreleased main,
-not the release's changelog. The implementation and upstream tests are unchanged.
-Drop the backport when updating to a release containing that commit.
-The former downstream external-server implementation is no longer applied.
+[#470](https://github.com/Oleafly/Oleafly/issues/470). It contains upstream commit
+`2b0070cae77ed85402ad5fccfae8e632adc5e996`, so the v0.4.13 backport is no longer
+needed. The release retains the Agent Skills naming fixes from
+[Oleafly #488](https://github.com/Oleafly/Oleafly/issues/488).
 
 ## Upstream interface
 
@@ -71,9 +65,9 @@ capabilities. Runtime probes additionally verify the actual executables.
   shutdown and exit offline.
 - Frontend checks cover upstream external-server IPC/controller handling,
   transport validation, profiles, JSON-RPC, Tinymist matching and skills.
-  All 210 selected frontend tests pass. Each of the 39 bundled skills' frontmatter
-  names matches its directory and the Agent Skills lowercase naming rules.
-  All five recorded WASM byte hashes still match.
+  The frontend check also validates that the bundled skills' frontmatter names
+  match their directories and the Agent Skills lowercase naming rules, and that
+  the five recorded WASM byte hashes match.
 - Install tests check metadata and real offline builds with no pin, a matching
   pin, and an unavailable pin that must fail.
 
@@ -82,7 +76,7 @@ the complete desktop Rust test suite.
 
 ## Writable template copies (separate downstream fix)
 
-`writable-template-copies.patch` still applies to v0.4.13. Rust's `fs::copy`
+`writable-template-copies.patch` still applies to v0.4.14. Rust's `fs::copy`
 preserves permissions: a bundled `0444` template otherwise becomes a read-only
 project file, so project creation fails when preview contents overwrite it.
 Copied files gain owner-write permission on Unix, preserving other mode bits;
@@ -96,7 +90,7 @@ The independently prepared upstream fix with native core tests is preserved at
 [oleafly-template-fix.patch](../../docs/development/oleafly-template-fix.patch).
 Its historical baseline is `65782b79c9df73a98ccb87f0e2b30ac05a5de24f`;
 the two regressions failed before the fix and the core suite passed afterward
-(756 tests). That historical result is not a v0.4.13 full-suite result.
+(756 tests). That historical result is not a v0.4.14 full-suite result.
 
 Oleafly's [CLA](https://github.com/Oleafly/Oleafly/blob/main/.github/CONTRIBUTING_CLA.md)
 requires human review and acceptance; the agent has not provided acceptance.

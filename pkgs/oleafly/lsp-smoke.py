@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 
-def smoke(kind, command, workspace, language, text):
+def smoke(kind, command, workspace, language, text, expected_symbol):
     with tempfile.TemporaryFile() as errors:
         process = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -63,7 +63,9 @@ def smoke(kind, command, workspace, language, text):
             send({"id": 2, "method": "textDocument/documentSymbol", "params": {
                 "textDocument": {"uri": document.as_uri()},
             }})
-            response(2)
+            symbols = response(2)
+            assert isinstance(symbols, list), symbols
+            assert any(expected_symbol in symbol["name"] for symbol in symbols), symbols
             send({"id": 3, "method": "shutdown", "params": None})
             response(3)
             send({"method": "exit"})
@@ -87,9 +89,11 @@ def timed_out(_signal, _frame):
 
 signal.signal(signal.SIGALRM, timed_out)
 for kind, argument, language, text in [
-    ("texlab", "run", "latex", "\\documentclass{article}\n\\begin{document}\n\\end{document}\n"),
-    ("tinymist", "lsp", "typst", "#rect(width: 10pt, height: 10pt)\n"),
+    ("texlab", "run", "latex",
+     "\\documentclass{article}\n\\begin{document}\n\\section{SmokeHeading}\n\\end{document}\n"),
+    ("tinymist", "lsp", "typst", "= SmokeHeading\n"),
 ]:
     workspace = Path.cwd() / kind
     workspace.mkdir()
-    smoke(kind, [os.environ[f"OLEAFLY_{kind.upper()}"], argument], workspace, language, text)
+    smoke(kind, [os.environ[f"OLEAFLY_{kind.upper()}"], argument], workspace, language, text,
+          "SmokeHeading")
