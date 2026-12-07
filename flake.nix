@@ -17,11 +17,11 @@
     };
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
     };
 
     impermanence = {
-      url = "github:nix-community/impermanence?rev=7b1d382faf603b6d264f58627330f9faa5cba149";
+      url = "github:nix-community/impermanence?rev=fa627f4c8b8e92f58f58a73d99ee4e1304e64eb2";
     };
 
     llm-agents = {
@@ -48,7 +48,7 @@
     };
 
     nixpkgs = {
-      url = "github:nixos/nixpkgs/nixos-26.05";
+      url = "github:nixos/nixpkgs/nixos-26.11";
     };
 
     sops-nix = {
@@ -56,7 +56,7 @@
     };
 
     stylix = {
-      url = "github:nix-community/stylix/release-26.05";
+      url = "github:nix-community/stylix/release-26.11";
     };
 
     unstable = {

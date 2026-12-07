@@ -76,6 +76,7 @@ in
       emacs.enable = false;
       gtksourceview.enable = true;
       hyprland.enable = false;
+      noctalia.enable = false;
       vscode.enable = false;
       firefox.enable = false;
     };

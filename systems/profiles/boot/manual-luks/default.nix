@@ -39,7 +39,6 @@
         crypttabExtraOpts = lib.mkForce [ ];
       };
       systemd = {
-        enable = lib.mkForce true;
         tpm2 = {
           enable = lib.mkForce false;
           pcrphases.enable = lib.mkForce false;

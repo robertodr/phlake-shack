@@ -1,5 +1,6 @@
 # https://discourse.nixos.org/t/automatically-unlocking-the-gnome-keyring-using-luks-key-with-greetd-and-hyprland/54260/11
 {
+  config,
   lib,
   pkgs,
   ...
@@ -47,18 +48,10 @@ in
     # so we inject the LUKS password during the session phase instead using pam_fde_boot_pw.
     # See: https://lists.sr.ht/~kennylevinsen/greetd-devel/%3CCAOVAYzup8rEVtq1q4Bw5jZS=tf1WyeWwhHB0jgHvoZyhUuGZeg@mail.gmail.com%3E
     greetd = {
-      enableGnomeKeyring = true;
-      gnupg.enable = true;
-
-      # Check the supplied password before falling back to the fingerprint
-      # reader. Otherwise pam_fprintd delays every password login.
-      rules.auth.fprintd.order = 13000;
-
-      # Add pam_fde_boot_pw rule BEFORE gnome_keyring in the session phase
-      # This ensures the LUKS password is injected before gnome-keyring tries to unlock
-      # Order 12500 (gnome_keyring appears to be 12600, so this runs before it)
+      # Inject the boot passphrase before greetd includes login's session rules,
+      # which start GNOME Keyring.
       rules.session.fde_boot_pw = {
-        order = 12500;
+        order = config.security.pam.services.greetd.rules.session.login.order - 100;
         enable = true;
         control = "optional";
         modulePath = "${pam_fde_boot_pw}/lib/security/pam_fde_boot_pw.so";

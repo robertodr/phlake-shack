@@ -143,7 +143,7 @@ let
       c.boot.loader.systemd-boot.enable && !c.boot.loader.external.enable && !c.boot.loader.grub.enable
     ))
     (check "secure-uki-module-and-maintenance-options-absent" (customBootOptionsAbsent dancer))
-    (check "systemd-initrd-retained" c.boot.initrd.systemd.enable)
+    (check "systemd-initrd-retained" (c.boot.initrd.enable && c.system.build ? initialRamdisk))
     (check "no-systemd-tpm-support-in-either-stage" (
       !c.boot.initrd.systemd.tpm2.enable && !c.systemd.tpm2.enable
     ))

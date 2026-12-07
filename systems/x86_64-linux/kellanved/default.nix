@@ -75,18 +75,9 @@
       efi.canTouchEfiVariables = true;
     };
 
-    initrd = {
-      verbose = false;
-      systemd = {
-        # CRITICAL: Required for pam_fde_boot_pw to work
-        # Stores the LUKS password in systemd so it can be retrieved later
-        enable = true;
-      };
-    };
-
     plymouth = {
       enable = true;
-      font = "${pkgs.mplus-outline-fonts.githubRelease}/share/fonts/truetype/mplus-outline-fonts/Mplus2-Bold.ttf";
+      font = "${pkgs.mplus-outline-fonts.githubRelease}/share/fonts/truetype/Mplus2-Bold.ttf";
       logo = "${pkgs.nixos-icons}/share/icons/hicolor/128x128/apps/nix-snowflake.png";
       theme = "unrap";
       themePackages = [
@@ -162,7 +153,7 @@
 
   security.polkit = {
     enable = true;
-    debug = true;
+    extraArgs = [ "--log-level=notice" ];
   };
 
   sops = {

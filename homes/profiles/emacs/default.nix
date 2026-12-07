@@ -62,8 +62,6 @@ in
       (aspellWithDicts (
         ds: with ds; [
           en
-          en-computers
-          en-science
           it
           nb
           nn
