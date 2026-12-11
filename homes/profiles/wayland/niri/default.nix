@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ osConfig, pkgs, ... }:
 let
   start1PasswordAfterTray = pkgs.writeShellApplication {
     name = "start-1password-after-tray";
@@ -46,5 +46,15 @@ in
     numbatTerminal
   ];
 
-  xdg.configFile."niri/config.kdl".text = builtins.readFile ./config.kdl;
+  wayland.windowManager.niri = {
+    enable = true;
+    package = osConfig.programs.niri.package;
+    checkConfig = true;
+    extraConfig = builtins.readFile ./config.kdl;
+
+    # Home Manager validates the KDL; NixOS owns the session and portal stack.
+    systemd.enable = false;
+    portalPackage = null;
+    xwaylandSatellitePackage = null;
+  };
 }
