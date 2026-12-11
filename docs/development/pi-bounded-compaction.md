@@ -66,9 +66,14 @@ particular total post-compaction context size.
 
 ## Activate
 
-The generated `~/.pi/agent/settings.json` is an immutable Home Manager symlink;
-do not edit it directly. Apply the normal host configuration, then run `/reload`
-in Pi. For example, on Kellanved, `path:` includes new files before Git staging:
+Quit Pi before applying the normal host configuration. Home Manager merges
+its settings into writable `~/.pi/agent/settings.json`, keeping personal settings
+and packages while restoring declared values such as the compaction limits.
+Start Pi again after activation. Before rolling back to a generation with
+immutable Pi settings, back up the writable file; Home Manager uses its normal
+link collision handling and does not restore personal edits.
+
+For example, on Kellanved, `path:` includes new files before Git staging:
 
 ```sh
 sudo nixos-rebuild switch --flake path:.#kellanved

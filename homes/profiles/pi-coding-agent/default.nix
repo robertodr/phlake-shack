@@ -11,6 +11,7 @@ in
 {
   programs.pi-coding-agent = {
     enable = true;
+    mutableSettings = true;
     package = pkgs.llm-agents.pi.override {
       useBun = false;
     };

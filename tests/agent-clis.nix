@@ -55,9 +55,8 @@ let
       codex = host != "crokus";
       antigravity = host != "crokus";
       claude = host != "dancer";
-      piSonarqube = lib.findFirst (lib.hasInfix "-sonarqube-agent-plugins-") null (
-        lib.filter builtins.isString programs.pi-coding-agent.settings.packages
-      );
+      piSonarqube = ".pi/agent/hm-packages/sonarqube";
+      piBundle = toString files.${piSonarqube}.source;
       noTree =
         root:
         !lib.any (target: target == root || lib.hasPrefix "${root}/" target) (builtins.attrNames files);
@@ -116,16 +115,17 @@ let
         sonarqube =
           home.config.profiles.agent-clis.sonarqube.enable
           && sonarCli home != null
-          && piSonarqube != null
+          && files ? ${piSonarqube}
+          && builtins.elem "./hm-packages/sonarqube" programs.pi-coding-agent.settings.packages
           && (files ? ".gemini/config/plugins/sonarqube") == antigravity
           && (files ? ".codex/plugins/cache/sonar") == codex
           && (files ? ".codex/marketplaces/sonar") == codex
           && (programs.codex.settings.plugins."sonarqube@sonar".enabled or false) == codex
           && ((programs.codex.settings.marketplaces or { }) ? sonar) == codex
           && (files ? ".claude/skills/sonarqube") == claude
-          && (!claude || toString files.".claude/skills/sonarqube".source == piSonarqube)
-          && (!antigravity || toString files.".gemini/config/plugins/sonarqube".source == piSonarqube)
-          && (!codex || toString files.".codex/marketplaces/sonar".source == piSonarqube);
+          && (!claude || toString files.".claude/skills/sonarqube".source == piBundle)
+          && (!antigravity || toString files.".gemini/config/plugins/sonarqube".source == piBundle)
+          && (!codex || toString files.".codex/marketplaces/sonar".source == piBundle);
         disabled-files =
           (codex || noTree ".codex")
           && (antigravity || noTree ".gemini")
@@ -287,11 +287,12 @@ pkgs.runCommand "agent-clis" { } ''
           ' claude-plugins.json || { cat claude-plugins.json; exit 1; }
         ''}
         export PI_CODING_AGENT_DIR="$HOME/.pi/agent"
-        mkdir -p "$PI_CODING_AGENT_DIR"
-        ${jq} -n --arg bundle "$bundle" '{packages: [$bundle]}' > "$PI_CODING_AGENT_DIR/settings.json"
-        printf '%s\n' '{"type":"get_commands"}' | \
-          ${lib.getExe home.config.programs.pi-coding-agent.package} --offline --no-session --mode rpc | ${jq} -e '
-            select(.command == "get_commands") | .data.commands | any(.name == "skill:sonar-quality-gate")'
+        mkdir -p "$PI_CODING_AGENT_DIR/hm-packages" "$HOME/project"
+        ln -s "$bundle" "$PI_CODING_AGENT_DIR/hm-packages/sonarqube"
+        printf '%s\n' '{"packages":["./hm-packages/sonarqube"]}' > "$PI_CODING_AGENT_DIR/settings.json"
+        (cd "$HOME/project" && printf '%s\n' '{"type":"get_commands"}' | \
+          ${lib.getExe home.config.programs.pi-coding-agent.package} --offline --no-session --mode rpc) | ${jq} -e '
+            select(.command == "get_commands") | .data.commands | map(select(.name == "skill:sonar-quality-gate")) | length == 1'
         ${lib.getExe (sonarCli home)} --version | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
       ''
     ) linux

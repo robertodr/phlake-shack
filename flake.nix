@@ -252,6 +252,10 @@
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (inputs) self;
         };
+        pi-settings-activation = import ./tests/pi-settings-activation.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (inputs) self;
+        };
         pi-starship-activation = import ./tests/pi-starship-activation.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (inputs) self;
