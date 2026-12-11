@@ -104,7 +104,6 @@ in
   # CRITICAL for autologin to work properly
   systemd.services = {
     greetd.serviceConfig = {
-      Type = "idle"; # DO NOT CHANGE - "simple" breaks autologin!
       StandardInput = "tty";
       StandardOutput = "tty";
       StandardError = "journal"; # without this errors will spam on screen
@@ -115,9 +114,8 @@ in
       KeyringMode = lib.mkForce "inherit";
     };
 
-    # Disable getty@tty1 to prevent TTY interference
-    # https://github.com/NixOS/nixpkgs/issues/103746
+    # NixOS greetd already disables autovt on its VT. Keep the explicit
+    # getty mask as well so tty1 stays dedicated to greetd.
     "getty@tty1".enable = false;
-    "autovt@tty1".enable = false;
   };
 }

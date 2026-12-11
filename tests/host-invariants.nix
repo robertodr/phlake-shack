@@ -127,6 +127,7 @@ let
         let
           greeter = frameworkConfig.services.displayManager.noctalia-greeter;
           greetd = frameworkConfig.services.greetd;
+          unit = frameworkConfig.systemd.services.greetd.serviceConfig;
           username = frameworkHome.home.username;
           sessions = builtins.unsafeDiscardStringContext "${frameworkConfig.services.displayManager.sessionData.desktops}/share";
         in
@@ -142,8 +143,12 @@ let
         && greetd.settings.default_session.user == "greeter"
         && contains "XDG_DATA_DIRS=${sessions}" greetd.settings.default_session.command
         && contains "/bin/noctalia-greeter-session" greetd.settings.default_session.command
-        && frameworkConfig.systemd.services.greetd.serviceConfig.KeyringMode == "inherit";
-      message = "Framework Noctalia Greeter must preserve Niri login, session discovery, and scoped sync";
+        && greetd.settings.terminal.vt == 1
+        && unit.Type == "idle"
+        && unit.KeyringMode == "inherit"
+        && !frameworkConfig.systemd.services."autovt@tty1".enable
+        && !frameworkConfig.systemd.services."getty@tty1".enable;
+      message = "Framework Noctalia Greeter must preserve Niri login, session discovery, scoped sync, and VT1 ownership";
     }
     {
       assertion =
