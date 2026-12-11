@@ -36,6 +36,19 @@ in
 
   services.ssh-agent.enable = true;
 
+  systemd.user.services.t3code.Service = {
+    WorkingDirectory = "%h";
+    Environment = [
+      "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin"
+      "T3CODE_TAILSCALE_SERVE=false"
+    ];
+    UMask = "0077";
+    # `t3 serve` prints a startup pairing credential on stdout, even without
+    # a terminal. Keep it out of the journal; create short-lived links over SSH.
+    StandardOutput = "null";
+    StandardError = "journal";
+  };
+
   profiles.agent-clis = {
     egm.enable = true;
     rtkHooks.enable = true;
@@ -48,6 +61,22 @@ in
   programs = {
     codex.enable = true;
     antigravity-cli.enable = true;
+    t3code = {
+      enable = true;
+      # Use the host's managed Codex and agy, not the package's bundled providers.
+      package = pkgs.llm-agents.t3code.override { providerPackages = [ ]; };
+      userSettings.enableProviderUpdateChecks = false;
+      server = {
+        enable = true;
+        extraArgs = [
+          "--no-browser"
+          "--host"
+          "127.0.0.1"
+          "--port"
+          "3773"
+        ];
+      };
+    };
 
     git.settings.user.signingkey = "${config.home.homeDirectory}/.ssh/git_signing_ed25519";
 

@@ -311,6 +311,10 @@
           baseDancer = dancerBase;
           hasManualTarget = true;
         };
+        t3code-dancer = import ./tests/t3code-dancer.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (inputs.self.nixosConfigurations) dancer kellanved;
+        };
         dancer-unlock-keyring = import ./tests/dancer-unlock-keyring.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (inputs.self.nixosConfigurations) dancer;

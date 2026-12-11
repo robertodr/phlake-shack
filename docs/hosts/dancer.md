@@ -34,6 +34,49 @@ disabled and the LAN address unreachable. Check the client's actual device-key
 expiry. Someone must be available locally to unlock Dancer after a reboot or
 power loss.
 
+## T3 Code over SSH
+
+Home Manager runs `t3code.service` as `roberto` on `127.0.0.1:3773`. User
+lingering starts it after the attended disk unlock without waiting for a login.
+T3 Code is not available before unlock. Do not open port 3773, enable Tailscale
+Serve, or configure T3 Connect for this service. If you previously installed
+an upstream T3 service by hand, stop it before switching so only the Home
+Manager service owns the port.
+
+After verifying Dancer's host key, keep a tunnel open from Kellanved (use
+`dancer-lan` if connecting over LAN):
+
+```sh
+ssh -N -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:3773:127.0.0.1:3773 dancer
+```
+
+In a second terminal, create a private, short-lived pairing link:
+
+```sh
+ssh -o StrictHostKeyChecking=yes dancer \
+  't3 auth pairing create --ttl 5m --base-url http://127.0.0.1:3773'
+```
+
+Open the one-time link in a local browser, or pair T3 Desktop using the link.
+Do not choose **Add environment → SSH** in T3 Desktop; that would manage a
+separate runtime. If local port 3773 is busy, change the local port in both the
+tunnel and the pairing URL, not the server port. Do not post the pairing URL
+or token. Service stdout is discarded because `t3 serve` prints a startup
+pairing credential even when run non-interactively.
+
+Configure the remote environment's providers to use Dancer's installed `codex`
+and `agy`; T3's pairing is separate from provider sign-in. Settings, pairing
+state and provider data live in Roberto's persistent home, not the Nix store.
+Update the server and provider binaries via Nix, not `t3 update`, `t3 up`, or
+`t3 service install`.
+
+After an approved attended boot, check `systemctl --user status t3code`,
+`ss -ltn 'sport = :3773'`, and `journalctl --user -u t3code -b`. Verify fresh
+SSH forwarding, browser or desktop pairing, and provider sign-in before
+relying on remote access. Port 3773 should never listen on a non-loopback
+address.
+
 ## GitButler forge authentication over SSH
 
 After deploying the update and starting a fresh user session (for example,
@@ -68,6 +111,7 @@ nix build --no-link \
   "$FLAKE#checks.x86_64-linux.deploy-rs-eval" \
   "$FLAKE#checks.x86_64-linux.dancer-manual-boot-eval" \
   "$FLAKE#checks.x86_64-linux.dancer-unlock-keyring" \
+  "$FLAKE#checks.x86_64-linux.t3code-dancer" \
   "$FLAKE#checks.x86_64-linux.starship-battery-eval" \
   "$FLAKE#checks.x86_64-linux.tailscale-ssh-eval"
 ```

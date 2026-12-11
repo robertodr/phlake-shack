@@ -1,7 +1,13 @@
 { pkgs, ... }:
+let
+  t3code = pkgs.llm-agents.t3code.override { providerPackages = [ ]; };
+in
 {
   home.stateVersion = "24.11";
-  home.packages = [ pkgs.oleafly ];
+  home.packages = [
+    pkgs.oleafly
+    (pkgs.llm-agents.t3code-desktop.override { inherit t3code; })
+  ];
 
   profiles.agent-clis = {
     egm.enable = true;
@@ -13,6 +19,10 @@
     claude-code.enable = true;
     codex.enable = true;
     antigravity-cli.enable = true;
+    t3code = {
+      enable = true;
+      package = t3code;
+    };
 
     ssh.settings = {
       dancer.hostname = "dancer.tail99ea27.ts.net";

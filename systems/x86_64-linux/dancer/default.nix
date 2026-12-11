@@ -25,6 +25,9 @@
 
   networking.hostName = "dancer";
 
+  # Start the user server after attended disk unlock without waiting for login.
+  users.users.roberto.linger = true;
+
   # Secret Service for GitButler's GitHub credentials. This also enables
   # PAM unlocking for console password logins; SSH key logins need manual unlock.
   services.gnome.gnome-keyring.enable = true;
