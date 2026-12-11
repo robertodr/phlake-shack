@@ -3,11 +3,13 @@
   config,
   lib,
   pkgs,
+  noctaliaGreeterPackage,
   ...
 }:
 let
   username = "roberto";
   session = "niri-session";
+  greeter = config.services.displayManager.noctalia-greeter;
 
   # Package for pam_fde_boot_pw - retrieves LUKS password from systemd
   # https://git.sr.ht/~kennylevinsen/pam_fde_boot_pw
@@ -70,7 +72,8 @@ in
 
     displayManager.noctalia-greeter = {
       enable = true;
-      passwordless-sync-users = [ username ];
+      package = noctaliaGreeterPackage;
+      passwordlessSyncUsers = [ username ];
 
       settings = {
         session.default = "Niri";
@@ -97,8 +100,7 @@ in
       };
     };
 
-    # Keep automatic login as greetd's initial session. The Noctalia Greeter
-    # module supplies default_session.command for interactive login after logout.
+    # Keep automatic login as greetd's initial session and the greeter for relogin.
     greetd = {
       enable = true;
       settings = {
@@ -106,7 +108,16 @@ in
           command = session;
           user = username;
         };
-        default_session.user = "greeter";
+        default_session = {
+          user = "greeter";
+          # The native module leaves out the display manager's session search path.
+          command = lib.escapeShellArgs [
+            (lib.getExe' pkgs.coreutils "env")
+            "XDG_DATA_DIRS=${config.services.displayManager.sessionData.desktops}/share"
+            (lib.getExe' greeter.package "noctalia-greeter-session")
+            "--"
+          ];
+        };
       };
     };
 

@@ -172,13 +172,13 @@
             }
             impermanence.nixosModules.impermanence
             hardwareModule
-            noctalia-greeter.nixosModules.default
             sops-nix.nixosModules.sops
             stylix.nixosModules.stylix
           ]
           ++ extraModules;
           specialArgs = {
             inherit pkgsUnstable;
+            noctaliaGreeterPackage = noctalia-greeter.packages.${system}.default;
           };
         };
 

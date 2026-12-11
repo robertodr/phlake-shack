@@ -123,6 +123,29 @@ let
       message = "Framework Noctalia Shell must use the cached package and start after Niri readiness";
     }
     {
+      assertion =
+        let
+          greeter = frameworkConfig.services.displayManager.noctalia-greeter;
+          greetd = frameworkConfig.services.greetd;
+          username = frameworkHome.home.username;
+          sessions = builtins.unsafeDiscardStringContext "${frameworkConfig.services.displayManager.sessionData.desktops}/share";
+        in
+        greeter.enable
+        && greeter.package.outPath == self.inputs.noctalia-greeter.packages.x86_64-linux.default.outPath
+        && greeter.passwordlessSyncUsers == [ username ]
+        && !greeter.settings.auth.allow_empty_password
+        &&
+          greetd.settings.initial_session == {
+            command = "niri-session";
+            user = username;
+          }
+        && greetd.settings.default_session.user == "greeter"
+        && contains "XDG_DATA_DIRS=${sessions}" greetd.settings.default_session.command
+        && contains "/bin/noctalia-greeter-session" greetd.settings.default_session.command
+        && frameworkConfig.systemd.services.greetd.serviceConfig.KeyringMode == "inherit";
+      message = "Framework Noctalia Greeter must preserve Niri login, session discovery, and scoped sync";
+    }
+    {
       assertion = self.nixosConfigurations.kellanved.pkgs.inkscape.outPath == pkgs.inkscape.outPath;
       message = "ordinary Framework pkgs.inkscape must be cache-compatible without a separate package argument";
     }
