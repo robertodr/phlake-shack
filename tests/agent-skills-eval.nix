@@ -30,6 +30,7 @@ let
     "obsidian-cli"
     "obsidian-markdown"
   ];
+  skillsForHost = host: lib.filter (name: host != "crokus" || name != "herdr") skillNames;
   hookChecks = lib.concatMap (
     host:
     let
@@ -98,7 +99,7 @@ let
           && !(files ? ".pi/agent/skills/${name}")
           && !(files ? "${piDir}/skills/${name}");
       }
-    ) skillNames
+    ) (skillsForHost host)
     ++
       map
         (name: {
@@ -108,10 +109,13 @@ let
             && !(files ? "${claudeDir}/skills/${name}")
             && !(files ? "${piDir}/skills/${name}");
         })
-        [
-          "knap"
-          "obsidian-headless"
-        ]
+        (
+          [
+            "knap"
+            "obsidian-headless"
+          ]
+          ++ lib.optional (host == "crokus") "herdr"
+        )
     ++ [
       {
         name = "${host}-exact-gemini-skill-targets";
@@ -122,7 +126,7 @@ let
           in
           lib.sort builtins.lessThan (builtins.filter (under ".gemini/config/skills") targets)
           == lib.sort builtins.lessThan (
-            lib.optionals (host != "crokus") (map (name: ".gemini/config/skills/${name}") skillNames)
+            lib.optionals (host != "crokus") (map (name: ".gemini/config/skills/${name}") (skillsForHost host))
           )
           && !(lib.any (under ".codex/skills") targets);
       }

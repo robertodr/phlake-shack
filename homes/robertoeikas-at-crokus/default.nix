@@ -6,6 +6,7 @@
 }:
 let
   fish = lib.getExe config.programs.fish.package;
+  herdrPiExtension = "${config.programs.pi-coding-agent.configDir}/extensions/herdr-agent-state.ts";
 in
 {
 
@@ -19,6 +20,21 @@ in
     username = "robertoeikas";
     homeDirectory = "/Users/robertoeikas";
     stateVersion = "26.05";
+    # Home Manager cannot clean up this regular file left by the old installer.
+    activation.removeLegacyHerdrPiIntegration = lib.mkIf (!config.programs.herdr.enable) (
+      lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        herdrPiExtension=${lib.escapeShellArg herdrPiExtension}
+        if [[ -f "$herdrPiExtension" && ! -L "$herdrPiExtension" ]] && {
+          IFS= read -r header && [[ "$header" == '// installed by herdr' ]] &&
+          IFS= read -r header && [[ "$header" == '// managed by herdr; reinstalling or updating the integration overwrites this file.' ]]
+        } < "$herdrPiExtension"; then
+          run rm -- "$herdrPiExtension"
+        fi
+      ''
+    );
+    # Home Manager 26.11 generates this file even with an empty profileExtra.
+    # Keep the existing login-shell profile (including the Homebrew hook) local.
+    file."./.zprofile".enable = false;
   };
 
   # Standalone Home Manager on a non-NixOS Nix installation: enable flakes in
@@ -44,12 +60,9 @@ in
     sonarqube.enable = true;
   };
 
-  # Home Manager 26.11 generates this file even with an empty profileExtra.
-  # Keep the existing login-shell profile (including the Homebrew hook) local.
-  home.file."./.zprofile".enable = false;
-
   programs = {
     claude-code.enable = true;
+    herdr.enable = false;
 
     # fish's macOS login setup (__fish_macos_set_env) rebuilds PATH from
     # /etc/paths, pushing the Nix profiles behind /usr/bin; move them back in

@@ -6,7 +6,7 @@ configuration, not macOS system settings, Homebrew or the Linux desktop.
 **Run as that user, never with sudo.** A Linux evaluation is not a native Mac
 build or an activation test.
 
-Crokus manages Pi and Claude Code, not Codex or Antigravity CLI.
+Crokus manages Pi and Claude Code, not Codex, Antigravity CLI, or Herdr.
 
 ## Routine updates
 
@@ -30,7 +30,7 @@ run its `activate` script. Rollback does not restore mutable application state.
 ## First adoption or recovery bootstrap
 
 Back up existing shell/Git/SSH/config files and mutable `.pi/agent`, `.claude`,
-Herdr and RTK state privately outside the checkout. Keep a working terminal open.
+and RTK state privately outside the checkout. Keep a working terminal open.
 Home Manager refuses conflicting unmanaged files: compare `result/home-files`
 and inspect `result/activate`, then deliberately merge/move conflicts. Do not
 force adoption or delete files blindly. This target has no automatic `.bak`
@@ -56,10 +56,15 @@ manages it. Re-export `NIX_CONFIG` and resolve `hm_source` in any new terminal
 until the first switch succeeds. Native app/font hooks can require macOS App
 Management permission; stop and resolve permission failures deliberately.
 
-Activation also changes mutable state: Claude's `statusLine` setting, Herdr/RTK
-Pi integrations, and Pi-starship's mode-600 regular config file. Other managed
-Pi files can collide with an existing setup. Keep backups for these effects,
-extension downloads and credentials; generation rollback alone is insufficient.
+Activation also changes mutable state: Claude's `statusLine`, Pi's settings
+and RTK integration, and Pi-starship's mode-600 regular config file. Other
+managed Pi files can collide with an existing setup. Keep backups of mutable
+settings, extension downloads and credentials; generation rollback alone is
+insufficient.
+
+The switch off Herdr removes its managed links and clearly marked generated
+Pi extension. It does not delete personal Herdr configuration, session state,
+or an unmarked replacement extension.
 
 Home Manager installs Claude's RTK hook as the `hm-rtk@skills-dir` personal
 plugin and removes legacy RTK entries from the user `settings.json`. It does

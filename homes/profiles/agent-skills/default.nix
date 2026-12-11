@@ -14,8 +14,10 @@ let
   );
   commonSkills = {
     but = "${butSkills}/share/skills/but/but";
-    herdr = "${config.programs.herdr.package}/share/skills/herdr/herdr";
     qmd = "${pkgs.llm-agents.qmd}/share/skills/qmd/qmd";
+  }
+  // lib.optionalAttrs config.programs.herdr.enable {
+    herdr = "${config.programs.herdr.package}/share/skills/herdr/herdr";
   }
   // lib.genAttrs obsidianSkills.skillNames (name: "${obsidianSkills}/share/skills/${name}/${name}")
   // lib.genAttrs archifySkills.skillNames (

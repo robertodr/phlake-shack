@@ -9,7 +9,8 @@ and managed skill links. Home Manager links these common immutable directories
 into `~/.agents/skills/` on all three hosts (discovered by Pi and, where enabled,
 Codex). It also links them into Claude Code's configured `skills/` directory on
 Kellanved and Crokus, and Antigravity CLI's `~/.gemini/config/skills/` on
-Kellanved and Dancer.
+Kellanved and Dancer. The Herdr skill is linked only on hosts with Herdr enabled
+(Kellanved and Dancer).
 Antigravity gets only these common skills, not the community collection. The
 profile also adopts 38 previously imperative community
 skills, preserving their narrower Claude selection (see below). No duplicate

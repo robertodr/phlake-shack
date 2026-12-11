@@ -248,6 +248,10 @@
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (inputs) self;
         };
+        herdr-settings-activation = import ./tests/herdr-settings-activation.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (inputs) self;
+        };
         pi-bounded-compaction = import ./tests/pi-bounded-compaction.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (inputs) self;
