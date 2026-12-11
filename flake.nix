@@ -276,6 +276,10 @@
         # Building this Home Manager artifact runs the native KDL validation.
         niri-config =
           inputs.self.nixosConfigurations.kellanved.config.home-manager.users.${user}.xdg.configFile."niri/config.kdl".source;
+        vscode-settings-activation = import ./tests/vscode-settings-activation.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (inputs) self;
+        };
         starship-battery-eval = import ./tests/starship-battery-eval.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (inputs.self.nixosConfigurations) dancer kellanved;

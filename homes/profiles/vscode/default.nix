@@ -28,6 +28,8 @@ in
     };
 
     profiles.default = {
+      # Keep personal settings that are not declared in this profile.
+      mutableUserSettings = true;
       enableUpdateCheck = false;
       enableExtensionUpdateCheck = false;
       extensions = pkgs.nix4vscode.forVscodeVersion vscode.version [
