@@ -1,15 +1,16 @@
 # Oleafly
 
-This directory mirrors the source-built Oleafly v0.4.14 derivation from
+This directory packages Oleafly v0.4.14 from source, based on the recipe from
 [Nixpkgs PR #596607](https://github.com/NixOS/nixpkgs/pull/596607), commit
 [`0f57cf67f36a`](https://github.com/robertodr/nixpkgs/commit/0f57cf67f36a1ff8c3feeafe9a9daead85a3d7d8).
-The PR's `package.nix` is named `default.nix` here for `callPackage`; its contents
-and build helpers are unchanged. The local flake still uses its pinned stable
-Nixpkgs, not the PR's package set. In particular, this keeps Typst 0.14.2,
-Tinymist 0.14.18, and TexLab 5.25.1.
+Neither of this flake's locked Nixpkgs inputs provides `oleafly`. The flake's
+`.#oleafly` and Kellanved's `pkgs.oleafly` both use the local `default.nix`
+with the locked stable package set, not the PR's package set or the unstable
+input. The package is exposed on x86-64 Linux only.
 
-The package is exposed on x86-64 Linux only, matching the PR's support scope.
-Kellanved's Home Manager configuration installs it as `pkgs.oleafly`.
+At the current lock, Oleafly uses Typst **0.15.1**, Tinymist **0.15.12**, and
+TexLab **5.26.0**. Typst and Tinymist must match on the `0.15` minor line.
+The packaged catalog offers no vendor toolchain downloads.
 
 ## Usage
 
@@ -21,6 +22,37 @@ nix build .#oleafly.tests.toolchain .#oleafly.tests.templates
 ```
 
 Use `path:.#…` when testing newly added files that Git does not yet track.
+
+## Cachix
+
+Kellanved's shared NixOS profile already configures `robertodr.cachix.org`
+and its signing key. Before a switch, check whether the cache has the exact
+output Kellanved will install:
+
+```sh
+out=$(nix eval --raw --no-update-lock-file .#nixosConfigurations.kellanved.pkgs.oleafly.outPath)
+nix path-info --store https://robertodr.cachix.org "$out"
+```
+
+Cache hits depend on the store path, not the Oleafly version string. To publish
+an authorized build, use a read/write token for the `robertodr` cache. Run this
+from the repository root in Bash with shell tracing off. It pushes only the
+Oleafly output and its runtime closure, not an entire host generation:
+
+```bash
+(
+  set -e
+  out=$(nix build --no-link --print-out-paths --no-update-lock-file .#oleafly)
+  read -rs -p 'Cachix write token: ' token
+  printf '\n'
+  test -n "$token"
+  CACHIX_AUTH_TOKEN="$token" cachix push robertodr "$out"
+  nix path-info --store https://robertodr.cachix.org "$out"
+)
+```
+
+The hidden prompt keeps the token out of shell history. Cache readers do not
+need a token, `cachix use`, or changes to daemon settings on Kellanved.
 
 ## Packaging
 
@@ -41,10 +73,12 @@ Use `path:.#…` when testing newly added files that Git does not yet track.
 
 ## Validation and testing
 
-The PR build on Nixpkgs master passed the three package checks and an isolated
-Xvfb/D-Bus smoke test for IPC and generated launcher entries. Those results are
-separate from the local pinned build and do not cover real sign-in, native tray
-behavior, or notification clicks.
+Run the package checks above against this flake's lock. They cover installed
+binaries and resources, offline Typst builds and pin handling, the packaged LSP
+servers, and writable template copies. The historical PR build on Nixpkgs
+master also ran an isolated Xvfb/D-Bus smoke test for IPC and generated launcher
+entries. These checks do not cover real sign-in, native tray behavior, or
+notification clicks.
 
 To exercise a local build, quit any existing Oleafly instance and use a separate
 library. `OLEAFLY_DATA_DIR` relocates settings as well as projects:
@@ -57,9 +91,9 @@ Do not rewrite existing project pins just because the package changes. Verify
 pin rejection with a disposable project and an unavailable version such as
 `999.0.0`, checking for a new build result rather than an old cached PDF.
 
-## Keeping the mirror current
+## Updating the recipe
 
-Until the package is available in the flake's Nixpkgs pin, refresh `default.nix`
-and its build helpers together from a reviewed PR commit, then rebuild against
-the local pin. Once the pin includes Oleafly, replace the local recipe and overlay
-entry with the packaged attribute rather than maintaining two versions.
+Review `default.nix` and its build helpers together, then rerun the checks
+against the flake's lock. When the stable pin provides `oleafly`, compare its
+behavior with the local build (including templates, toolchain pins, and Nix-only
+updates) before replacing the local recipe and overlay entry.
