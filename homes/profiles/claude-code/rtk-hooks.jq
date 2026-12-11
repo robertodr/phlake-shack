@@ -9,7 +9,7 @@ def without_rtk:
     .hooks |= map(select(rtk_owned | not)) | select(.hooks != [])
   else . end;
 
-.statusLine = $statusLine |
+.hooks //= {} |
 .hooks.PreToolUse = ((.hooks.PreToolUse // [] | map(without_rtk)) + [
   {matcher: "Bash", hooks: [{type: "command", command: $rtkCommand}]}
 ])

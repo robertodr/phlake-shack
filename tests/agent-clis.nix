@@ -163,7 +163,8 @@ let
         writable-claude-settings =
           !(files ? ".claude.json")
           && !(files ? ".claude/settings.json")
-          && (home.config.home.activation ? claudeCodeStatusLine) == claude
+          && programs.claude-code.mutableSettings == claude
+          && (home.config.home.activation ? claudeCodeSettings) == claude
           && (files ? ".config/ccstatusline/settings.json") == claude;
       };
     in

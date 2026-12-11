@@ -33,6 +33,14 @@ let
     "${plugin}/rules/AGENTS.md"
   ];
   agents = pkgs.llm-agents;
+  claudeActivation =
+    cfg: name:
+    let
+      data = cfg.home.activation.${name}.data;
+      assignment = "display_path=${lib.escapeShellArg "${cfg.programs.claude-code.configDir}/settings.json"}";
+    in
+    assert lib.hasInfix assignment data;
+    lib.replaceStrings [ assignment ] [ ''display_path="$HOME/.claude/settings.json"'' ] data;
 in
 assert lib.all (cfg: cfg.profiles.agent-clis.rtkHooks.enable) [
   enabled
@@ -42,9 +50,14 @@ assert lib.all (cfg: cfg.profiles.agent-clis.rtkHooks.enable) [
 assert lib.all (p: !(files disabled ? ${p})) targets;
 assert lib.all (p: !(files enabled).${p}.force) targets;
 assert lib.all (p: !(files crokusEnabled ? ${p}) && files dancerEnabled ? ${p}) targets;
-assert !(dancerEnabled.home.activation ? claudeCodeStatusLine);
-assert crokusEnabled.home.activation ? claudeCodeStatusLine;
-assert !(files enabled ? ".claude/settings.json");
+assert !(dancerEnabled.home.activation ? claudeCodeLocalSettings);
+assert !(disabled.home.activation ? claudeCodeLocalSettings);
+assert lib.all
+  (cfg: lib.elem "claudeCodeSettings" cfg.home.activation.claudeCodeLocalSettings.after)
+  [
+    enabled
+    crokusEnabled
+  ];
 pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   export HOME="$TMPDIR/home"
   ${lib.concatMapStringsSep "\n" (p: ''
@@ -81,43 +94,71 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   jq -e --arg inherited "$inherited" 'length > 0 and index($inherited) == null and all(.[]; startswith("read_file(/nix/store/"))' "$state"
   cp "$settings" after-agy; activate_agy; cmp after-agy "$settings"
 
-  mkdir -p "$HOME/.claude"
   settings="$HOME/.claude/settings.json"
+  status_command=${lib.escapeShellArg (lib.getExe agents.ccstatusline)}
+  activate_native() { ${claudeActivation enabled "claudeCodeSettings"} }
+  activate_local() { ${claudeActivation enabled "claudeCodeLocalSettings"} }
+  activate_off() { ${claudeActivation disabled "claudeCodeSettings"} }
+  activate() { activate_native; activate_local; }
+  errorEcho() { printf '%s\n' "$*" >&2; }
+
+  DRY_RUN=1 activate
+  test ! -e "$settings"
+  activate
+  test -f "$settings" && test ! -L "$settings"
+  test "$(stat -c %a "$settings")" = 600
+  jq -e --arg status "$status_command" '.statusLine == {
+    type:"command",command:$status,padding:0,refreshInterval:10
+  }' "$settings"
+
   cat > "$settings" <<'JSON'
-  {"theme":"dark","env":{"OTHER":"keep"},"hooks":{"Stop":[],"PreToolUse":[
+  {"theme":"dark","model":"local-model","enabledPlugins":{"example@local":true},
+   "permissions":{"allow":["Read"],"deny":["Bash(example)"]},
+   "statusLine":{"command":"local-status-line","padding":2,"hideVimMode":true},
+   "env":{"OTHER":"keep"},"hooks":{"Stop":[],"PreToolUse":[
     {"matcher":"Bash","hooks":[{"type":"command","command":"~/.claude/hooks/rtk-rewrite.sh"},{"type":"command","command":"echo rtk hook claude"}]},
     {"matcher":"Read","hooks":[{"type":"prompt","prompt":"check"}]},
     {"matcher":"Bash","hooks":[{"type":"command","command":"rtk hook claude"},{"type":"command","command":"/old/bin/rtk hook claude"}]}
   ]}}
   JSON
-  activate() { ${enabled.home.activation.claudeCodeStatusLine.data} }
   cp "$settings" before
-  run() { :; }
-  activate
+  DRY_RUN=1 activate
   cmp before "$settings"
-  run() { "$@"; }
-  activate_off() { ${disabled.home.activation.claudeCodeStatusLine.data} }
   activate_off
-  jq -S 'del(.statusLine)' "$settings" > off
-  jq -S . before | cmp - off
+  jq -S 'del(.statusLine, ."$schema")' "$settings" > off
+  jq -S 'del(.statusLine)' before | cmp - off
+  jq -e --arg status "$status_command" '.statusLine == {
+    type:"command",command:$status,padding:0,refreshInterval:10,hideVimMode:true
+  }' "$settings"
   for pass in 1 2; do
     activate
-    jq -e --arg cmd "$rtk hook claude" --arg status '${lib.getExe agents.ccstatusline}' '. == {
-      theme:"dark",env:{OTHER:"keep",CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:"1"},statusLine:{type:"command",command:$status,padding:0,refreshInterval:10},
-      hooks:{Stop:[],PreToolUse:[
+    jq -e --arg cmd "$rtk hook claude" '.env == {OTHER:"keep",CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:"1"} and
+      .hooks == {Stop:[],PreToolUse:[
         {matcher:"Bash",hooks:[{type:"command",command:"echo rtk hook claude"}]},
         {matcher:"Read",hooks:[{type:"prompt",prompt:"check"}]},
         {matcher:"Bash",hooks:[{type:"command",command:$cmd}]}
-      ]}}' "$settings"
+      ]}' "$settings"
+    jq -S 'del(.statusLine, ."$schema", .env, .hooks)' "$settings" > unrelated
+    jq -S 'del(.statusLine, .env, .hooks)' before | cmp - unrelated
     if [ "$pass" = 1 ]; then cp "$settings" first; else cmp first "$settings"; fi
   done
-  # A generation with the option off still merges the status line; it must
-  # not remove mutable hooks. A rollback therefore needs the manual cleanup.
+  # Turning off the local merger does not undo changes to writable settings.
   activate_off
   cmp first "$settings"
-  jq '.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE = "0"' first > "$settings"
+
+  # Both mergers must keep writing to the same file if settings is a symlink.
+  mv "$settings" "$HOME/real-settings.json"
+  ln -s ../real-settings.json "$settings"
+  jq '.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE = "0" | .statusLine.command = "local-edit"' first > "$settings"
   activate
-  jq -e '.env == {OTHER:"keep",CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:"0"}' "$settings"
+  test -L "$settings"
+  jq -e --arg status "$status_command" '.statusLine.command == $status and
+    .env == {OTHER:"keep",CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:"0"}' "$settings"
+
+  printf '{"truncated": ' > "$settings"
+  cp "$settings" malformed
+  if activate_native; then echo 'Unexpected merge of malformed Claude settings' >&2; exit 1; fi
+  cmp malformed "$settings"
   # ccstatusline migrates old schemas in place; the real managed file is read-only.
   mkdir -p "$HOME/.config/ccstatusline"
   ln -s ${
