@@ -10,29 +10,6 @@ let
   username = "roberto";
   session = "niri-session";
   greeter = config.services.displayManager.noctalia-greeter;
-
-  # Package for pam_fde_boot_pw - retrieves LUKS password from systemd
-  # https://git.sr.ht/~kennylevinsen/pam_fde_boot_pw
-  pam_fde_boot_pw = pkgs.stdenv.mkDerivation {
-    pname = "pam_fde_boot_pw";
-    version = "0.1.0";
-
-    src = pkgs.fetchzip {
-      url = "https://git.sr.ht/~kennylevinsen/pam_fde_boot_pw/archive/49bf498fd8d13f73e4a24221818a8a5d2af20088.tar.gz";
-      sha256 = "sha256-dS9ufryg3xfxgUzJKDgrvMZP2qaYH+WJQFw1ogl1isc=";
-    };
-
-    nativeBuildInputs = [
-      pkgs.pkg-config
-      pkgs.meson
-      pkgs.ninja
-    ];
-    buildInputs = [
-      pkgs.pam
-      pkgs.systemd
-      pkgs.keyutils
-    ];
-  };
 in
 {
   environment.systemPackages = with pkgs; [
@@ -56,7 +33,7 @@ in
         order = config.security.pam.services.greetd.rules.session.login.order - 100;
         enable = true;
         control = "optional";
-        modulePath = "${pam_fde_boot_pw}/lib/security/pam_fde_boot_pw.so";
+        modulePath = "${pkgs.pam_fde_boot_pw}/lib/security/pam_fde_boot_pw.so";
         args = [ "inject_for=gkr" ];
       };
     };

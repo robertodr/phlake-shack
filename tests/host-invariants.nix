@@ -146,6 +146,21 @@ let
       message = "Framework Noctalia Greeter must preserve Niri login, session discovery, and scoped sync";
     }
     {
+      assertion =
+        let
+          rules = frameworkConfig.security.pam.services.greetd.rules.session;
+          inherit (self.nixosConfigurations.kellanved.pkgs) pam_fde_boot_pw;
+          inject = rules.fde_boot_pw;
+        in
+        inject.enable
+        && inject.order < rules.login.order
+        && inject.control == "optional"
+        && inject.modulePath == "${pam_fde_boot_pw}/lib/security/pam_fde_boot_pw.so"
+        && inject.args == [ "inject_for=gkr" ]
+        && frameworkConfig.security.pam.services.login.enableGnomeKeyring;
+      message = "Framework must pass the boot key to GNOME Keyring before the greetd login session";
+    }
+    {
       assertion = self.nixosConfigurations.kellanved.pkgs.inkscape.outPath == pkgs.inkscape.outPath;
       message = "ordinary Framework pkgs.inkscape must be cache-compatible without a separate package argument";
     }
