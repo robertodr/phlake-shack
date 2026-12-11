@@ -266,6 +266,17 @@
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (inputs.self.nixosConfigurations) kellanved;
         };
+        # Validate the actual managed file with the compositor Kellanved uses.
+        niri-config =
+          let
+            inherit (inputs.self.nixosConfigurations) kellanved;
+            inherit (kellanved.config.programs.niri) package;
+            niriConfig = kellanved.config.home-manager.users.${user}.xdg.configFile."niri/config.kdl".source;
+          in
+          kellanved.pkgs.runCommand "kellanved-niri-config" { } ''
+            ${kellanved.pkgs.lib.getExe package} validate --config "${niriConfig}"
+            touch "$out"
+          '';
         starship-battery-eval = import ./tests/starship-battery-eval.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (inputs.self.nixosConfigurations) dancer kellanved;
