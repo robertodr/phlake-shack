@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  noctaliaPackage,
   ...
 }:
 let
@@ -17,6 +18,7 @@ in
 {
   programs.noctalia = {
     enable = true;
+    package = noctaliaPackage;
     systemd.enable = true;
 
     settings = {
@@ -362,5 +364,7 @@ in
   systemd.user.services.noctalia = {
     Unit.After = lib.mkForce [ "niri.service" ];
     Install.WantedBy = lib.mkForce [ "niri.service" ];
+    # The native module does not set the service type; Noctalia signals readiness.
+    Service.Type = "notify";
   };
 }

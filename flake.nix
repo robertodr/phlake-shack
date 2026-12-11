@@ -161,11 +161,10 @@
                 backupFileExtension = "bak";
                 extraSpecialArgs = {
                   inherit pkgsUnstable;
+                  # Keep the upstream cached Shell build with the native HM module.
+                  noctaliaPackage = noctalia.packages.${system}.default;
                 };
-                sharedModules = [
-                  ./homes/modules
-                  noctalia.homeModules.default
-                ];
+                sharedModules = [ ./homes/modules ];
                 useGlobalPkgs = true;
                 useUserPackages = true;
                 users.${user} = import homeModule;

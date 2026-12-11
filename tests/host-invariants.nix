@@ -107,6 +107,22 @@ let
       message = "Framework must keep the Niri portal defaults, explicit routing, and backend packages";
     }
     {
+      assertion =
+        let
+          cfg = frameworkHome.programs.noctalia;
+          service = frameworkHome.systemd.user.services.noctalia;
+        in
+        cfg.enable
+        && cfg.systemd.enable
+        && cfg.checkConfig
+        && cfg.package.outPath == self.inputs.noctalia.packages.x86_64-linux.default.outPath
+        && service.Unit.PartOf == [ "graphical-session.target" ]
+        && service.Unit.After == [ "niri.service" ]
+        && service.Install.WantedBy == [ "niri.service" ]
+        && service.Service.Type == "notify";
+      message = "Framework Noctalia Shell must use the cached package and start after Niri readiness";
+    }
+    {
       assertion = self.nixosConfigurations.kellanved.pkgs.inkscape.outPath == pkgs.inkscape.outPath;
       message = "ordinary Framework pkgs.inkscape must be cache-compatible without a separate package argument";
     }
