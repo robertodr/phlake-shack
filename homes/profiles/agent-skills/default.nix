@@ -2,25 +2,13 @@
   config,
   lib,
   pkgs,
-  pkgsUnstable,
   ...
 }:
 let
-  butSkills = pkgs.callPackage ../../../pkgs/but-skills {
-    but = pkgs.llm-agents.but;
-    # The host's stable nixpkgs lacks this hook; use the existing unstable pin
-    # only for this small skills derivation, not for rebuilding cached CLIs.
-    inherit (pkgsUnstable) installAgentSkills;
-  };
-  obsidianSkills = pkgs.callPackage ../../../pkgs/obsidian-skills {
-    inherit (pkgsUnstable) installAgentSkills;
-  };
-  archifySkills = pkgs.callPackage ../../../pkgs/archify-skills {
-    inherit (pkgsUnstable) installAgentSkills;
-  };
-  communitySkills = pkgs.callPackage ../../../pkgs/community-skills {
-    inherit (pkgsUnstable) installAgentSkills;
-  };
+  butSkills = pkgs.callPackage ../../../pkgs/but-skills { inherit (pkgs.llm-agents) but; };
+  obsidianSkills = pkgs.callPackage ../../../pkgs/obsidian-skills { };
+  archifySkills = pkgs.callPackage ../../../pkgs/archify-skills { };
+  communitySkills = pkgs.callPackage ../../../pkgs/community-skills { };
   communitySources = lib.genAttrs communitySkills.skillNames (
     name: "${communitySkills}/share/skills/${name}/${name}"
   );

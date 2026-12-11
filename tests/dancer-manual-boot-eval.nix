@@ -252,7 +252,7 @@ let
       && !c.virtualisation.docker.enable
       && !c.home-manager.users.roberto.programs.emacs.enable
       && !c.systemd.targets.suspend.enable
-      && c.home-manager.users.roberto.home.activation.updatePiExtensions.data == ""
+      && !(c.home-manager.users.roberto.home.activation ? updatePiExtensions)
     ))
   ];
   failed = map (item: item.name) (builtins.filter (item: !item.pass) checks);

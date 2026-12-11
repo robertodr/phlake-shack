@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-import shlex
 import sys
 import tomllib
 
@@ -28,7 +27,7 @@ check("codex", tomllib.loads(codex.read_text())["mcp_servers"], {
 if mode == "enabled":
     servers["sonarqube"] = sonarqube
 check("antigravity", json.loads(gemini.read_text())["mcpServers"], {
-    name: {"serverUrl": entry["url"]} if "url" in entry else entry
+    name: {"serverUrl": entry["url"], "type": "http"} if "url" in entry else {**entry, "type": "stdio"}
     for name, entry in servers.items()
 })
 check("pi", json.loads(pi.read_text())["mcpServers"], {
@@ -36,13 +35,10 @@ check("pi", json.loads(pi.read_text())["mcpServers"], {
     for name, entry in servers.items()
 })
 
-# Inspect the plugin actually passed to Claude, without launching any client.
+# Inspect the personal plugin linked by Home Manager.
 if claude:
-    command, = [shlex.split(line) for line in claude[0].read_text().splitlines()
-                if line.startswith("exec ")]
-    plugins = [Path(path) for flag, path in zip(command, command[1:]) if flag == "--plugin-dir"]
-    plugin, = [p for p in plugins if json.loads((p / ".claude-plugin/plugin.json").read_text())["name"]
-               == "claude-code-home-manager"]
+    plugin, = claude
+    assert json.loads((plugin / ".claude-plugin/plugin.json").read_text())["name"] == "hm"
     check("claude", json.loads((plugin / ".mcp.json").read_text())["mcpServers"], {
         name: {**entry, "type": "http" if "url" in entry else "stdio"}
         for name, entry in servers.items()

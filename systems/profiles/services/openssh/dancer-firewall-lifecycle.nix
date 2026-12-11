@@ -149,10 +149,13 @@ in
         && fw.backend == "iptables"
         && !config.networking.nftables.enable
         && config.networking.enableIPv6
-        && fw.checkReversePath != false
+        && lib.elem fw.checkReversePath [
+          true
+          "strict"
+        ]
         && lib.elem 41641 fw.allowedUDPPorts
         && fw.trustedInterfaces == [ "lo" ];
-      message = "Dancer lifecycle guard requires the reviewed dual-stack iptables endpoint policy, loopback-only trust, rpfilter and UDP 41641";
+      message = "Dancer lifecycle guard requires the reviewed dual-stack iptables endpoint policy, loopback-only trust, strict rpfilter and UDP 41641";
     }
   ];
 

@@ -1,8 +1,6 @@
 {
-  config,
   lib,
   pkgs,
-  pkgsUnstable,
   ...
 }:
 {
@@ -50,24 +48,14 @@
     })
   ];
 
-  services = {
-    # 2.1.6 fixes the JCat entry limit for Lenovo's KEK 2011 -> 2023 update.
-    # Select both daemon and client from our existing unstable pin.
-    fwupd.package = pkgsUnstable.fwupd;
-    logind.settings.Login = {
-      HandleLidSwitch = "ignore";
-      HandleLidSwitchExternalPower = "ignore";
-      HandleLidSwitchDocked = "ignore";
-      IdleAction = "ignore";
-    };
+  services.logind.settings.Login = {
+    HandleLidSwitch = "ignore";
+    HandleLidSwitchExternalPower = "ignore";
+    HandleLidSwitchDocked = "ignore";
+    IdleAction = "ignore";
   };
 
   systemd = {
-    # Backport the runtime integration required by unstable fwupd 2.1.6.
-    # C+ populates the volatile helper directory without deleting signed siblings.
-    tmpfiles.rules = [
-      "C+ /run/fwupd-efi - - - - ${config.services.fwupd.package.fwupd-efi}/libexec/fwupd/efi"
-    ];
     sleep.settings.Sleep = {
       AllowSuspend = false;
       AllowHibernation = false;

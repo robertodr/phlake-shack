@@ -55,7 +55,7 @@ let
       timer = home.systemd.user.timers.pi-update-extensions or { };
     in
     assert lib.assertMsg (
-      (home.home.activation.updatePiExtensions.data or "") == ""
+      !(home.home.activation ? updatePiExtensions)
     ) "${name}: network updates must not block Home Manager activation";
     assert lib.assertMsg (
       (timer.Install.WantedBy or [ ]) == [ "timers.target" ]

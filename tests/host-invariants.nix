@@ -31,14 +31,15 @@ let
     else
       dancerSshInitializationRaw;
   contains = needle: haystack: lib.hasInfix needle haystack;
+  fwupdRules = builtins.filter (contains " /run/fwupd-efi ") c.systemd.tmpfiles.rules;
   assertions = [
     {
-      assertion = h.home.activation.updatePiExtensions.data == "";
+      assertion = !(h.home.activation ? updatePiExtensions);
       message = "Dancer boot activation must not run mutable Pi/npm package updates";
     }
     {
       assertion =
-        (frameworkHome.home.activation.updatePiExtensions.data or "") == ""
+        !(frameworkHome.home.activation ? updatePiExtensions)
         && lib.elem "timers.target" frameworkHome.systemd.user.timers.pi-update-extensions.Install.WantedBy
         && lib.any (lib.hasInfix "update --extensions") (
           lib.toList frameworkHome.systemd.user.services.pi-update-extensions.Service.ExecStart
@@ -50,17 +51,15 @@ let
       message = "Dancer must retain explicit Pi extension updates";
     }
     {
-      assertion = lib.elem "C+ /run/fwupd-efi - - - - ${c.services.fwupd.package.fwupd-efi}/libexec/fwupd/efi" c.systemd.tmpfiles.rules;
-      message = "Dancer must populate the matching fwupd EFI helper at boot and activation";
+      assertion =
+        fwupdRules == [
+          "C+ /run/fwupd-efi - - - - ${c.services.fwupd.package.fwupd-efi}/libexec/fwupd/efi"
+        ];
+      message = "Dancer must populate the matching fwupd EFI helper with a single rule";
     }
     {
       assertion = lib.versionAtLeast c.services.fwupd.package.version "2.1.6";
       message = "Dancer fwupd must include the fix for Lenovo's KEK JCat catalog size";
-    }
-    {
-      assertion =
-        c.services.fwupd.package.outPath == self.inputs.unstable.legacyPackages.x86_64-linux.fwupd.outPath;
-      message = "Dancer fwupd must use the existing pinned unstable package without input upgrades";
     }
     {
       assertion = lib.any (p: p.outPath == c.services.fwupd.package.outPath) c.environment.systemPackages;
@@ -288,6 +287,16 @@ let
     {
       assertion = c.services.openssh.enable;
       message = "dancer must enable the LAN-plus-Tailscale OpenSSH policy";
+    }
+    {
+      assertion =
+        let
+          persisted = map (entry: entry.file) c.environment.persistence."/persist".files;
+        in
+        lib.all (
+          key: lib.elem key.path persisted && lib.elem "${key.path}.pub" persisted
+        ) c.services.openssh.hostKeys;
+      message = "Dancer must persist every configured OpenSSH host key pair";
     }
     {
       assertion = c.services.openssh.openFirewall == false;

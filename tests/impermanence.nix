@@ -46,7 +46,6 @@ diskoLib.testLib.makeDiskoTest {
 
     boot.initrd = {
       systemd = {
-        enable = true;
         services = {
           root-roolback.requiredBy = lib.mkIf disableRollback (lib.mkForce [ ]);
           # The final boot deliberately enters initrd emergency mode. Let the
@@ -73,6 +72,7 @@ diskoLib.testLib.makeDiskoTest {
     # Test the production state bind mount with a synthetic marker only. No
     # daemon, real node identity, credentials, or enrollment in this VM.
     services.tailscale.enable = lib.mkForce false;
+    services.openssh.enable = true;
     fileSystems."/persist".neededForBoot = true;
     environment.systemPackages = [
       pkgs.sqlite
@@ -104,8 +104,18 @@ diskoLib.testLib.makeDiskoTest {
     machine.succeed("touch /root-reset-probe /home/home-probe /persist/persist-probe /nix/nix-probe /var/lib/nixos/nixos-probe")
     machine.succeed("mkdir -p /etc/NetworkManager/system-connections")
     machine.succeed("install -m 0600 /dev/stdin /etc/NetworkManager/system-connections/synthetic.nmconnection <<'EOF'\n[connection]\nid=synthetic\ntype=ethernet\ninterface-name=eth-test\n\n[ipv4]\nmethod=disabled\n\n[ipv6]\nmethod=ignore\nEOF")
-    machine.succeed("test -e /etc/ssh/ssh_host_ed25519_key || ssh-keygen -q -t ed25519 -N \"\" -f /etc/ssh/ssh_host_ed25519_key")
-    key_before = machine.succeed("cat /etc/ssh/ssh_host_ed25519_key.pub")
+    def ssh_host_fingerprints():
+        machine.wait_for_unit("sshd.service")
+        fingerprints = []
+        for kind in ("rsa", "ed25519", "mldsa44_ed25519"):
+            key = f"/etc/ssh/ssh_host_{kind}_key"
+            machine.succeed(f"test -s /persist{key}")
+            machine.succeed(f"test \"$(stat -c %u:%g:%a /persist{key})\" = 0:0:600")
+            machine.succeed(f"cmp {key}.pub /persist{key}.pub")
+            fingerprints.append(machine.succeed(f"ssh-keygen -lf {key}.pub"))
+        return fingerprints
+
+    keys_before = ssh_host_fingerprints()
     machine_id_before = machine.succeed("cat /etc/machine-id")
     nm_before = machine.succeed("cat /etc/NetworkManager/system-connections/synthetic.nmconnection")
     log.info("TASK7: pre-reset mount /: " + machine.succeed("findmnt -n -o TARGET,SOURCE,FSTYPE,OPTIONS /"))
@@ -170,7 +180,7 @@ diskoLib.testLib.makeDiskoTest {
     assert len(package_metadata_after.strip().splitlines()) == 1, package_metadata_after
     assert package_metadata_after == package_metadata_before
     log.info("TASK7: post-reset package metadata: " + package_metadata_after)
-    assert machine.succeed("cat /etc/ssh/ssh_host_ed25519_key.pub") == key_before
+    assert ssh_host_fingerprints() == keys_before
     assert machine.succeed("cat /etc/machine-id") == machine_id_before
     assert machine.succeed("cat /etc/NetworkManager/system-connections/synthetic.nmconnection") == nm_before
     machine.succeed("stat -c %a /etc/NetworkManager/system-connections/synthetic.nmconnection | grep -Fx 600")

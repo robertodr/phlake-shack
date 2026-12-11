@@ -18,7 +18,7 @@ Read-only SonarQube MCP is on by default; Dancer opts out with `profiles.agent-c
 
 No SonarQube secret-scanning or Vortex hooks are configured automatically. The upstream Claude plugin includes a SessionStart status check.
 
-Do not run the plugin installers, `sonar update`, or the guided `sonar integrate` setup against this Home Manager configuration: those commands can conflict with managed plugin, hook or MCP files. Update the plugin pin or nixpkgs instead. If migrating from a manual installation, remove the duplicate SonarQube plugin from the relevant client before switching, and inspect the existing `sonar` marketplace and cache in Codex. Activation refuses to redirect a conflicting marketplace; unrelated plugins and explicit Codex plugin disables are preserved.
+Do not run the plugin installers, `sonar update`, or the guided `sonar integrate` setup against this Home Manager configuration: those commands can conflict with managed plugin, hook or MCP files. Update the plugin pin or nixpkgs instead. If migrating from a manual installation, remove the duplicate SonarQube plugin from the relevant client before switching, and inspect the existing `sonar` marketplace and cache in Codex. Home Manager merges into the writable Codex config: unrelated plugins are preserved, but declared values win. On activation the managed `sonar` marketplace is set to its managed source and the plugin is re-enabled if locally disabled. Inspect or back up any conflicting marketplace before switching.
 
 ## Verify locally
 

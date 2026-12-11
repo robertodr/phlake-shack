@@ -78,7 +78,7 @@ let
       && has "${lib.getExe ts.package} set ${lib.escapeShellArgs flags}" setScript
       && c.systemd.services.tailscaled-set.serviceConfig.Type == "oneshot"
       && lib.elem "tailscaled.service" c.systemd.services.tailscaled-set.after
-      && lib.elem "multi-user.target" c.systemd.services.tailscaled-set.wantedBy
+      && lib.elem "tailscaled.service" c.systemd.services.tailscaled-set.wantedBy
     ))
     (check "fail-closed-lifecycle-wraps-native-commands-in-order" (
       lib.length (commands "ExecStartPre") == 1
@@ -127,7 +127,7 @@ let
       && !lib.elem 22 fw.allowedTCPPorts
       && !lib.any (r: r.from <= 22 && r.to >= 22) fw.allowedTCPPortRanges
       && lib.all (i: i == "lo") fw.trustedInterfaces
-      && fw.checkReversePath != false
+      && fw.checkReversePath == "strict"
     ))
     (check "LAN-policy-retained-before-appended-guard-installation" (
       has "-s 192.168.68.0/22 -j nixos-fw-accept" fw.extraCommands

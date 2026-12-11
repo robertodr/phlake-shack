@@ -80,6 +80,11 @@
         "/etc/ssh/ssh_host_ed25519_key.pub"
         "/etc/ssh/ssh_host_rsa_key"
         "/etc/ssh/ssh_host_rsa_key.pub"
+      ]
+      # NixOS 26.11 generates this key alongside the existing host keys.
+      ++ lib.optionals config.services.openssh.enable [
+        "/etc/ssh/ssh_host_mldsa44_ed25519_key"
+        "/etc/ssh/ssh_host_mldsa44_ed25519_key.pub"
       ];
     }
     (lib.mkIf config.virtualisation.docker.enable {

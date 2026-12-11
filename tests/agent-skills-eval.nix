@@ -2,9 +2,7 @@
 let
   inherit (pkgs) lib;
   hook = self.inputs.llm-agents.inputs.nixpkgs.legacyPackages.x86_64-linux.installAgentSkills;
-  communitySkills = pkgs.callPackage ../pkgs/community-skills {
-    installAgentSkills = hook;
-  };
+  communitySkills = pkgs.callPackage ../pkgs/community-skills { };
   communityPlan = pkgs.writeText "community-skills-test-plan.json" (
     builtins.toJSON {
       sources = communitySkills.skillSources;

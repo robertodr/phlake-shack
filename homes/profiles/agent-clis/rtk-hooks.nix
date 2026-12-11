@@ -28,36 +28,32 @@ in
       assertion = codexHome == codexConfigHome;
       message = "RTK: CODEX_HOME must match Home Manager's Codex config.toml directory";
     };
-    home.file = lib.mkMerge [
-      (lib.mkIf config.programs.codex.enable {
-        "${codexHome}/hooks.json".text = builtins.toJSON {
-          hooks.PreToolUse = [
+    programs.codex.hooks = lib.mkIf config.programs.codex.enable {
+      PreToolUse = [
+        {
+          matcher = "Bash";
+          hooks = [ (hook "codex") ];
+        }
+      ];
+    };
+    home.file = lib.mkIf config.programs.antigravity-cli.enable {
+      "${plugin}/plugin.json".text = builtins.toJSON {
+        name = "rtk";
+        version = "1.0.0";
+        description = "Antigravity plugin for transparent command rewriting and token optimization using rtk";
+      };
+      "${plugin}/hooks.json".text = builtins.toJSON {
+        rtk-rewrite = {
+          enabled = true;
+          PreToolUse = [
             {
-              matcher = "Bash";
-              hooks = [ (hook "codex") ];
+              matcher = "run_command";
+              hooks = [ (hook "antigravity" // { timeout = 10; }) ];
             }
           ];
         };
-      })
-      (lib.mkIf config.programs.antigravity-cli.enable {
-        "${plugin}/plugin.json".text = builtins.toJSON {
-          name = "rtk";
-          version = "1.0.0";
-          description = "Antigravity plugin for transparent command rewriting and token optimization using rtk";
-        };
-        "${plugin}/hooks.json".text = builtins.toJSON {
-          rtk-rewrite = {
-            enabled = true;
-            PreToolUse = [
-              {
-                matcher = "run_command";
-                hooks = [ (hook "antigravity" // { timeout = 10; }) ];
-              }
-            ];
-          };
-        };
-        "${plugin}/rules/AGENTS.md".source = ./rtk-antigravity-rules.md;
-      })
-    ];
+      };
+      "${plugin}/rules/AGENTS.md".source = ./rtk-antigravity-rules.md;
+    };
   };
 }

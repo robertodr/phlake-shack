@@ -304,7 +304,6 @@
         fwupd-efi = import ./tests/fwupd-efi.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           fwupdPackage = inputs.self.nixosConfigurations.dancer.config.services.fwupd.package;
-          fwupdTmpfilesRules = inputs.self.nixosConfigurations.dancer.config.systemd.tmpfiles.rules;
         };
         tailscale-ssh-eval = import ./tests/tailscale-ssh-eval.nix {
           pkgs = nixpkgs.legacyPackages.${system};

@@ -20,9 +20,9 @@ nixpkgs dependency; do not make it follow the host's stable or unstable input,
 as that would again change every store path.
 
 The [shared agent skills profile](agent-skills.md) exposes Herdr, Qmd, and
-GitButler skills without overriding those CLI packages. Only the small,
-local GitButler skills derivation uses the existing unstable pin's
-`installAgentSkills` hook.
+GitButler skills without overriding those CLI packages. The local skills
+derivations use the host's stable `installAgentSkills` hook; the upstream
+CLI packages keep using the hook from their own pin.
 
 The NixOS hosts' shared Nix profile includes Numtide's cache and published
 verification key, with NAR signature checking still enabled. Crokus enables it

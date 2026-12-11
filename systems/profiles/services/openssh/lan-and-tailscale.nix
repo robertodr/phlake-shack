@@ -6,6 +6,9 @@
   ];
 
   networking.firewall = {
+    # Keep Dancer's strict source-interface check; 26.11 defaults to loose.
+    checkReversePath = "strict";
+
     # The pinned firewall recreates nixos-fw on start and calls stop commands
     # before reload. Insert AFTER lan-only's insertions, at position one, so
     # neither its SSH rejection nor generated global allowances bypass us.

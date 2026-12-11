@@ -29,7 +29,6 @@ in
   options.profiles.agent-clis.egm.enable =
     lib.mkEnableOption "the pinned EGM reviewer plugin in selected supported CLIs";
   config = lib.mkIf config.profiles.agent-clis.egm.enable {
-    programs.claude-code.plugins = lib.mkIf config.programs.claude-code.enable [ bundle ];
     programs.codex.settings = lib.mkIf config.programs.codex.enable {
       marketplaces.egm = {
         source_type = "local";
@@ -38,6 +37,11 @@ in
       plugins."egm@egm".enabled = true;
     };
     home.file = lib.mkMerge [
+      # Link the whole bundle: Claude rejects manifest agent paths that escape
+      # the plugin directory through the module's per-entry symlink wrapper.
+      (lib.mkIf config.programs.claude-code.enable {
+        "${config.programs.claude-code.configDir}/skills/egm".source = bundle;
+      })
       (lib.mkIf config.programs.antigravity-cli.enable { ".gemini/config/plugins/egm".source = bundle; })
       (lib.mkIf config.programs.codex.enable {
         "${marketplace}".source = bundle;

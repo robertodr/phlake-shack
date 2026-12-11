@@ -49,25 +49,30 @@ in
 
   config = lib.mkIf cfg.enable {
     home.packages = [ cli ] ++ lib.optional config.programs.claude-code.enable pkgs.nodejs;
-    programs.claude-code.plugins = lib.mkIf config.programs.claude-code.enable [ bundle ];
-    # Store path is a local Pi package: load its skills without installing npm dependencies.
-    programs.pi-coding-agent.settings.packages = lib.mkIf config.programs.pi-coding-agent.enable [
-      "${bundle}"
-    ];
-    programs.codex.settings = lib.mkIf config.programs.codex.enable {
-      marketplaces.sonar = {
-        source_type = "local";
-        source = marketplace;
+    programs = {
+      # Store path is a local Pi package: load its skills without installing npm dependencies.
+      pi-coding-agent.settings.packages = lib.mkIf config.programs.pi-coding-agent.enable [
+        "${bundle}"
+      ];
+      codex.settings = lib.mkIf config.programs.codex.enable {
+        marketplaces.sonar = {
+          source_type = "local";
+          source = marketplace;
+        };
+        plugins."sonarqube@sonar".enabled = true;
+        # Codex keeps entries in its writable config. Set the flag explicitly so
+        # opting out disables an existing registration on the next activation.
+        mcp_servers.sonarqube = mcpServer // {
+          enabled = cfg.mcp.enable;
+        };
       };
-      plugins."sonarqube@sonar".enabled = true;
-      # Codex keeps entries in its writable config. Set the flag explicitly so
-      # opting out disables an existing registration on the next activation.
-      mcp_servers.sonarqube = mcpServer // {
-        enabled = cfg.mcp.enable;
-      };
+      mcp.servers.sonarqube = lib.mkIf cfg.mcp.enable mcpServer;
     };
-    programs.mcp.servers.sonarqube = lib.mkIf cfg.mcp.enable mcpServer;
     home.file = lib.mkMerge [
+      # Keep claude-hooks/hooks.json inside the plugin's resolved directory.
+      (lib.mkIf config.programs.claude-code.enable {
+        "${config.programs.claude-code.configDir}/skills/sonarqube".source = bundle;
+      })
       (lib.mkIf config.programs.antigravity-cli.enable {
         ".gemini/config/plugins/sonarqube".source = bundle;
       })

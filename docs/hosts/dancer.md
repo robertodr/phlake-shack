@@ -16,7 +16,9 @@ Dancer manages Pi, Codex and Antigravity CLI, not Claude Code.
   forwarding disabled and use the approved SSH key.
 - Verify new names/addresses against the host key obtained through trusted LAN
   SSH or the console: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
-  Never bypass a changed-key warning.
+  Never bypass a changed-key warning. NixOS 26.11 adds an ML-DSA/Ed25519 host
+  key alongside the existing keys. Its key pair is persisted under `/persist`
+  too; the existing Ed25519 key remains the sops identity.
 
 Last recorded follow-up: the Kellanved alias change was published but not
 activated or tested through MagicDNS. After the next approved client switch,
@@ -124,14 +126,15 @@ identity or widen grants merely to manufacture a test.
 
 After approved maintenance, verify:
 
-- Firewall, SSH and Tailscale services are healthy. `tailscaled-set` is a boot
-  oneshot: inactive/dead after success is normal, and restarting the daemon
-  does not rerun it. Check effective preferences rather than its timestamp.
+- Firewall, SSH and Tailscale services are healthy. On 26.11, starting
+  `tailscaled` pulls in the `tailscaled-set` oneshot. Inactive/dead after success
+  is normal. Check effective preferences rather than the oneshot's timestamp.
 - Both IPv4/IPv6 `nixos-fw` chains enter `dancer-ts-input` first. Only overlay
   SSH, related replies and the intended ICMP handling pass; non-SSH overlay
   ingress and spoofed overlay sources on physical links are blocked.
-- No early Tailscale-owned INPUT hook bypasses NixOS filtering; forwarding
-  remains zero. Inspect metadata/rules, not private state or full device dumps.
+- No early Tailscale-owned INPUT hook bypasses NixOS filtering. Forwarding
+  remains zero and reverse-path filtering stays strict despite the new loose
+  default in 26.11. Inspect metadata/rules, not private state or full device dumps.
 - `/var/lib/tailscale` is backed by encrypted `/persist/var/lib/tailscale`, with
   root ownership, directory mode `0700`, and no group/world-readable state files.
 - Fresh LAN and IPv4/IPv6 overlay SSH work. An existing multiplexed connection,

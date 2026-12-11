@@ -1,8 +1,4 @@
-{
-  pkgs,
-  fwupdPackage,
-  fwupdTmpfilesRules,
-}:
+{ pkgs, fwupdPackage }:
 pkgs.testers.runNixOSTest {
   name = "dancer-fwupd-efi";
   nodes.machine = {
@@ -10,10 +6,6 @@ pkgs.testers.runNixOSTest {
       enable = true;
       package = fwupdPackage;
     };
-    # Exercise the actual Dancer rule, not a duplicate written only for this VM.
-    systemd.tmpfiles.rules = builtins.filter (
-      rule: pkgs.lib.hasInfix "/run/fwupd-efi" rule
-    ) fwupdTmpfilesRules;
   };
   testScript = ''
     start_all()

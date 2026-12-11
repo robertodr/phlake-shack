@@ -28,12 +28,10 @@ in
       pkgs.tmux
       unlockKeyring
     ];
-    # Activation gates console login; do not fetch mutable npm updates at boot.
-    # Update explicitly after login with: pi update --extensions
-    activation.updatePiExtensions = lib.mkForce (lib.hm.dag.entryAfter [ "writeBoundary" ] "");
   };
 
-  # Keep Dancer's explicit-update policy; Framework uses the background timer.
+  # Dancer updates Pi packages explicitly with `pi update --extensions`.
+  # Framework uses the background timer.
   systemd.user.timers.pi-update-extensions.Install.WantedBy = lib.mkForce [ ];
 
   services.ssh-agent.enable = true;
