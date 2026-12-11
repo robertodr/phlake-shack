@@ -4,20 +4,6 @@
   pkgsUnstable,
   ...
 }:
-let
-  # Euporie 2.10.4 requires timg ~= 1.1.6; Nixpkgs ships 1.2.0.
-  # Match Euporie's lockfile without changing timg for other packages.
-  euporie = pkgs.python313Packages.euporie.override {
-    timg = pkgs.python313Packages.timg.overridePythonAttrs (_: rec {
-      version = "1.1.6";
-      src = pkgs.fetchPypi {
-        pname = "timg";
-        inherit version;
-        hash = "sha256-k42TmsNQIwD3ueParfXaD4jFuG/eWILXO0Op0Ci9S/0=";
-      };
-    });
-  };
-in
 {
   home.packages =
     with pkgs;
@@ -64,7 +50,7 @@ in
       pkgsUnstable.typstyle
 
       python3
-      euporie
+      python313Packages.euporie
       python3Packages.keyring
       python3Packages.pip
       python3Packages.pymupdf
