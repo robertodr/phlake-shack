@@ -1,7 +1,3 @@
-{ pkgsUnstable, ... }:
 {
-  programs.btop = {
-    enable = true;
-    package = pkgsUnstable.btop;
-  };
+  programs.btop.enable = true;
 }

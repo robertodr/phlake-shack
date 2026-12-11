@@ -1,10 +1,7 @@
 { pkgsUnstable, ... }:
 {
   programs = {
-    _1password = {
-      enable = true;
-      package = pkgsUnstable._1password-cli;
-    };
+    _1password.enable = true;
 
     _1password-gui = {
       enable = true;

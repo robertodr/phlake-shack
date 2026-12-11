@@ -1,7 +1,6 @@
 {
   pkgs,
   lib,
-  pkgsUnstable,
   ...
 }:
 {
@@ -30,8 +29,8 @@
       llm-agents.rtk
       llm-agents.skills
       mupdf
-      pkgsUnstable.gitu
-      pkgsUnstable.neocmakelsp
+      gitu
+      neocmakelsp
       shellcheck
       shfmt
       universal-ctags
@@ -45,9 +44,9 @@
       nixpkgs-lint
       nixfmt
 
-      pkgsUnstable.tinymist
-      pkgsUnstable.typst
-      pkgsUnstable.typstyle
+      tinymist
+      typst
+      typstyle
 
       python3
       python313Packages.euporie
@@ -66,10 +65,7 @@
     # Linux only: on macOS the GCC wrapper would shadow Apple's cc/c++/ld,
     # which Homebrew, pip and Rust builds expect outside Nix shells.
     gcc.enable = pkgs.stdenv.hostPlatform.isLinux;
-    uv = {
-      enable = true;
-      package = pkgsUnstable.uv;
-    };
+    uv.enable = true;
   };
 
   imports = map (x: ./.. + ("/" + x)) [

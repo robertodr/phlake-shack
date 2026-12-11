@@ -1,14 +1,14 @@
 {
   lib,
   pkgs,
-  pkgsUnstable,
   ...
 }:
 let
+  inherit (pkgs) vscode;
   codeWithQiskitToken = pkgs.writeShellScript "code-with-qiskit-token" ''
     QISKIT_IBM_TOKEN="$(${pkgs.coreutils}/bin/cat /run/secrets/ibm-cloud/token)" || exit 1
     export QISKIT_IBM_TOKEN
-    exec ${pkgsUnstable.vscode}/bin/code "$@"
+    exec ${vscode}/bin/code "$@"
   '';
 in
 {
@@ -16,17 +16,21 @@ in
   # Keep the token out of the Nix store: the wrapper reads it only at launch.
   xdg.dataFile."applications/code.desktop".text =
     builtins.replaceStrings [ "Exec=code " ] [ "Exec=${codeWithQiskitToken} " ]
-      (builtins.readFile "${pkgsUnstable.vscode}/share/applications/code.desktop");
+      (builtins.readFile "${vscode}/share/applications/code.desktop");
 
   programs.vscode = {
     enable = true;
-    package = pkgsUnstable.vscode;
+    package = vscode;
     mutableExtensionsDir = false;
+    argvSettings = {
+      enable-crash-reporter = false;
+      password-store = "gnome-libsecret";
+    };
 
     profiles.default = {
       enableUpdateCheck = false;
       enableExtensionUpdateCheck = false;
-      extensions = pkgs.nix4vscode.forVscodeVersion pkgsUnstable.vscode.version [
+      extensions = pkgs.nix4vscode.forVscodeVersion vscode.version [
         "Gruntfuggly.todo-tree"
         "SonarSource.sonarlint-vscode"
         "aaron-bond.better-comments"
@@ -147,10 +151,5 @@ in
         "todo-tree.ripgrep.ripgrep" = lib.getExe pkgs.ripgrep;
       };
     };
-  };
-
-  home.file.".vscode/argv.json".text = builtins.toJSON {
-    enable-crash-reporter = false;
-    password-store = "gnome-libsecret";
   };
 }

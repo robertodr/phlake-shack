@@ -1,10 +1,10 @@
-{ pkgs, pkgsUnstable, ... }:
+{ pkgs, ... }:
 {
   programs.gh = {
     enable = true;
     extensions = [
       pkgs.gh-dash
-      pkgsUnstable.gh-stack
+      pkgs.gh-stack
     ];
   };
 

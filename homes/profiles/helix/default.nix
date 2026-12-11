@@ -1,8 +1,4 @@
-{
-  pkgs,
-  pkgsUnstable,
-  ...
-}:
+{ pkgs, ... }:
 {
   programs.helix = {
     enable = true;
@@ -22,17 +18,17 @@
       clang-tools
 
       # CMake
-      pkgsUnstable.neocmakelsp
-      pkgsUnstable.gersemi
+      neocmakelsp
+      gersemi
 
       # Python
       ty
       ruff
 
       # Typst
-      pkgsUnstable.typst
-      pkgsUnstable.tinymist
-      pkgsUnstable.typstyle
+      typst
+      tinymist
+      typstyle
     ];
 
     languages.language = [
