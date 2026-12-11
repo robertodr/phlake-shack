@@ -261,12 +261,13 @@ pkgs.runCommand "agent-clis" { } ''
               "egm"
               "sonarqube"
               "claude-code-home-manager"
+              "hm-rtk"
             ]
           }
           CLAUDE_CONFIG_DIR="$HOME/.claude" ${lib.getExe home.config.programs.claude-code.finalPackage} plugin list --json > claude-plugins.json
           ${jq} -e '
             . as $plugins
-            | all(("egm", "sonarqube", "hm"); . as $name
+            | all(("egm", "sonarqube", "hm", "hm-rtk"); . as $name
                 | any($plugins[]; .id == ($name + "@skills-dir") and .enabled and ((.errors // []) | length == 0)))
           ' claude-plugins.json || { cat claude-plugins.json; exit 1; }
         ''}

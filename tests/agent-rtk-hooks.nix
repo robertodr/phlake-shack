@@ -26,6 +26,7 @@ let
     cfg:
     lib.mapAttrs' (_: f: lib.nameValuePair f.target f) (lib.filterAttrs (_: f: f.enable) cfg.home.file);
   plugin = ".gemini/config/plugins/rtk";
+  claudePlugin = ".claude/skills/hm-rtk";
   targets = [
     ".codex/hooks.json"
     "${plugin}/plugin.json"
@@ -52,8 +53,18 @@ assert lib.all (p: !(files enabled).${p}.force) targets;
 assert lib.all (p: !(files crokusEnabled ? ${p}) && files dancerEnabled ? ${p}) targets;
 assert !(dancerEnabled.home.activation ? claudeCodeLocalSettings);
 assert !(disabled.home.activation ? claudeCodeLocalSettings);
+assert lib.all (cfg: !(files cfg ? ${claudePlugin})) [
+  dancerEnabled
+  disabled
+];
 assert lib.all
-  (cfg: lib.elem "claudeCodeSettings" cfg.home.activation.claudeCodeLocalSettings.after)
+  (
+    cfg:
+    files cfg ? ${claudePlugin}
+    && !(files cfg).${claudePlugin}.force
+    && !(cfg.programs.claude-code.settings ? hooks)
+    && lib.elem "claudeCodeSettings" cfg.home.activation.claudeCodeLocalSettings.after
+  )
   [
     enabled
     crokusEnabled
@@ -107,9 +118,18 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   activate
   test -f "$settings" && test ! -L "$settings"
   test "$(stat -c %a "$settings")" = 600
-  jq -e --arg status "$status_command" '.statusLine == {
+  jq -e --arg status "$status_command" 'has("hooks") == false and .statusLine == {
     type:"command",command:$status,padding:0,refreshInterval:10
   }' "$settings"
+
+  mkdir -p "$HOME/${dirOf claudePlugin}"
+  ln -s ${(files enabled).${claudePlugin}.source} "$HOME/${claudePlugin}"
+  CLAUDE_CONFIG_DIR="$HOME/.claude" ${lib.getExe enabled.programs.claude-code.finalPackage} plugin list --json | jq -e '
+    [.[] | select(.id == "hm-rtk@skills-dir")] | length == 1 and .[0].enabled and ((.[0].errors // []) | length == 0)'
+  jq -e --arg cmd "$rtk hook claude" '. == {hooks:{PreToolUse:[{matcher:"Bash",hooks:[{type:"command",command:$cmd}]}]}}' \
+    "$HOME/${claudePlugin}/hooks/hooks.json"
+  printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}' | \
+    "$rtk" hook claude | jq -e '.hookSpecificOutput.updatedInput.command == "rtk ls"'
 
   cat > "$settings" <<'JSON'
   {"theme":"dark","model":"local-model","enabledPlugins":{"example@local":true},
@@ -118,7 +138,7 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
    "env":{"OTHER":"keep"},"hooks":{"Stop":[],"PreToolUse":[
     {"matcher":"Bash","hooks":[{"type":"command","command":"~/.claude/hooks/rtk-rewrite.sh"},{"type":"command","command":"echo rtk hook claude"}]},
     {"matcher":"Read","hooks":[{"type":"prompt","prompt":"check"}]},
-    {"matcher":"Bash","hooks":[{"type":"command","command":"rtk hook claude"},{"type":"command","command":"/old/bin/rtk hook claude"}]}
+    {"matcher":"Bash","hooks":[{"type":"command","command":"rtk hook claude"},{"type":"command","command":"${lib.getExe agents.rtk} hook claude"},{"type":"command","command":"/old/bin/rtk hook claude"}]}
   ]}}
   JSON
   cp "$settings" before
@@ -132,11 +152,10 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   }' "$settings"
   for pass in 1 2; do
     activate
-    jq -e --arg cmd "$rtk hook claude" '.env == {OTHER:"keep",CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:"1"} and
+    jq -e '.env == {OTHER:"keep",CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:"1"} and
       .hooks == {Stop:[],PreToolUse:[
         {matcher:"Bash",hooks:[{type:"command",command:"echo rtk hook claude"}]},
-        {matcher:"Read",hooks:[{type:"prompt",prompt:"check"}]},
-        {matcher:"Bash",hooks:[{type:"command",command:$cmd}]}
+        {matcher:"Read",hooks:[{type:"prompt",prompt:"check"}]}
       ]}' "$settings"
     jq -S 'del(.statusLine, ."$schema", .env, .hooks)' "$settings" > unrelated
     jq -S 'del(.statusLine, .env, .hooks)' before | cmp - unrelated

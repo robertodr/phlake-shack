@@ -7,12 +7,34 @@
 let
   inherit (config.profiles.agent-clis) rtkHooks codeMode;
   jsonFormat = pkgs.formats.json { };
+  rtkManifest = jsonFormat.generate "claude-code-rtk-manifest.json" {
+    name = "hm-rtk";
+    description = "Rewrite Claude Code shell commands with the Home Manager RTK package";
+  };
+  rtkHooksFile = jsonFormat.generate "claude-code-rtk-hooks.json" {
+    hooks.PreToolUse = [
+      {
+        matcher = "Bash";
+        hooks = [
+          {
+            type = "command";
+            command = "${lib.getExe pkgs.llm-agents.rtk} hook claude";
+          }
+        ];
+      }
+    ];
+  };
+  rtkPlugin = pkgs.runCommand "claude-code-rtk-plugin" { } ''
+    install -Dm644 ${rtkManifest} "$out/.claude-plugin/plugin.json"
+    install -Dm644 ${rtkHooksFile} "$out/hooks/hooks.json"
+  '';
 in
 lib.mkIf config.programs.claude-code.enable {
   programs.claude-code = {
     package = pkgs.llm-agents.claude-code;
     # Claude Code rewrites settings.json itself (e.g. /model and /config).
     mutableSettings = true;
+    plugins.hm-rtk = lib.mkIf rtkHooks.enable rtkPlugin;
     settings.statusLine = {
       type = "command";
       command = lib.getExe pkgs.llm-agents.ccstatusline;
@@ -21,8 +43,10 @@ lib.mkIf config.programs.claude-code.enable {
     };
   };
 
-  # A declared hook array would replace local hooks, and a declared Code Mode
-  # value would override local choices. Keep those two edits conditional.
+  # Retire the old global RTK entries after linking the personal plugin.
+  # The cleanup is idempotent so an older generation can re-add its hook on
+  # rollback without causing duplicates at the next switch. Keep Code Mode
+  # user-overridable; neither operation belongs in the declarative settings.
   home.activation.claudeCodeLocalSettings = lib.mkIf (rtkHooks.enable || codeMode.enable) (
     lib.hm.dag.entryAfter [ "claudeCodeSettings" ] (
       lib.hm.generators.mkImpureConfigMerger {
@@ -31,11 +55,9 @@ lib.mkIf config.programs.claude-code.enable {
         format = "json";
         empty = "{}";
         mode = "600";
-        staticSettings = jsonFormat.generate "claude-code-local-settings.json" (
-          lib.optionalAttrs rtkHooks.enable { rtkCommand = "${lib.getExe pkgs.llm-agents.rtk} hook claude"; }
-        );
+        staticSettings = jsonFormat.generate "claude-code-local-settings.json" { };
         jqOperation = ''
-          $static.rtkCommand as $rtkCommand | $dynamic
+          $dynamic
           ${lib.optionalString rtkHooks.enable ''
             | (${builtins.readFile ./rtk-hooks.jq})
           ''}

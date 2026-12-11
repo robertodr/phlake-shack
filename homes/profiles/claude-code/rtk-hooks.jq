@@ -9,7 +9,7 @@ def without_rtk:
     .hooks |= map(select(rtk_owned | not)) | select(.hooks != [])
   else . end;
 
-.hooks //= {} |
-.hooks.PreToolUse = ((.hooks.PreToolUse // [] | map(without_rtk)) + [
-  {matcher: "Bash", hooks: [{type: "command", command: $rtkCommand}]}
-])
+# Leave missing hook settings and other hook events alone.
+if (.hooks.PreToolUse | type) == "array" then
+  .hooks.PreToolUse |= map(without_rtk)
+else . end

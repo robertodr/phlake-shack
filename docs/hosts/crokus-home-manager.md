@@ -61,6 +61,12 @@ Pi integrations, and Pi-starship's mode-600 regular config file. Other managed
 Pi files can collide with an existing setup. Keep backups for these effects,
 extension downloads and credentials; generation rollback alone is insufficient.
 
+Home Manager installs Claude's RTK hook as the `hm-rtk@skills-dir` personal
+plugin and removes legacy RTK entries from the user `settings.json`. It does
+not edit project hook settings or delete old scripts. Restart Claude after
+switching and check `claude plugin list`. Don't run `rtk init -g` for Claude;
+that would register a second hook.
+
 ## Shell and signing recovery
 
 The macOS login shell stays zsh. Managed `.zshenv` loads session variables;
