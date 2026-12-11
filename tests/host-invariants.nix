@@ -79,6 +79,34 @@ let
       message = "Framework must retain syntax styling through the Home Manager GtkSourceView target";
     }
     {
+      assertion =
+        let
+          portal = frameworkConfig.xdg.portal;
+          backends = map lib.getName portal.extraPortals;
+          policy = {
+            default = "gnome;gtk";
+            "org.freedesktop.impl.portal.Access" = "gtk";
+            "org.freedesktop.impl.portal.AppChooser" = "gtk";
+            "org.freedesktop.impl.portal.FileChooser" = "gtk";
+            "org.freedesktop.impl.portal.Notification" = "gtk";
+            "org.freedesktop.impl.portal.Print" = "gtk";
+            "org.freedesktop.impl.portal.RemoteDesktop" = "gnome";
+            "org.freedesktop.impl.portal.ScreenCast" = "gnome";
+            "org.freedesktop.impl.portal.Screenshot" = "gnome";
+            "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
+          };
+        in
+        portal.enable
+        && portal.xdgOpenUsePortal
+        && builtins.intersectAttrs policy (portal.config.niri or { }) == policy
+        && lib.all (name: lib.elem name backends) [
+          "xdg-desktop-portal-gnome"
+          "xdg-desktop-portal-gtk"
+          "gnome-keyring"
+        ];
+      message = "Framework must keep the Niri portal defaults, explicit routing, and backend packages";
+    }
+    {
       assertion = self.nixosConfigurations.kellanved.pkgs.inkscape.outPath == pkgs.inkscape.outPath;
       message = "ordinary Framework pkgs.inkscape must be cache-compatible without a separate package argument";
     }
