@@ -84,8 +84,21 @@ let
           );
         code-mode =
           !(home.config.home.sessionVariables ? CLAUDE_CODE_EXPERIMENTAL_CODE_MODE)
-          && home.config.profiles.agent-clis.codeMode.enable
-          && (programs.codex.settings.features.code_mode or false) == codex;
+          &&
+            (programs.claude-code.settings.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE or null)
+            == (if claude then "1" else null)
+          && (programs.codex.settings.features.code_mode or false) == codex
+          && (
+            !codex
+            || (
+              let
+                requirements = self.nixosConfigurations.${host}.config.environment.etc."codex/requirements.toml";
+              in
+              requirements.enable
+              && requirements.mode == "symlink"
+              && builtins.fromTOML requirements.text == { features.code_mode = true; }
+            )
+          );
         egm =
           let
             pin = "elephant-goldfish-model-63e239d8d4c3ddc6774faf533b4997405f78c549";
@@ -205,6 +218,8 @@ pkgs.runCommand "agent-clis" { } ''
         ''}
         ${lib.getExe home.pkgs.llm-agents.codex} mcp add local-test -- true
         printf '\n[projects."/scratch/example"]\ntrust_level = "untrusted"\n' >> "$CODEX_HOME/config.toml"
+        sed -i 's/^code_mode = true$/code_mode = false/' "$CODEX_HOME/config.toml"
+        grep -Fx 'code_mode = false' "$CODEX_HOME/config.toml"
         cp "$CODEX_HOME/config.toml" before
         DRY_RUN=1 merge
         cmp before "$CODEX_HOME/config.toml"

@@ -14,10 +14,7 @@ let
     kellanved.extendModules {
       modules = [
         {
-          home-manager.users.roberto.profiles.agent-clis = {
-            rtkHooks.enable = lib.mkForce false;
-            codeMode.enable = lib.mkForce false;
-          };
+          home-manager.users.roberto.profiles.agent-clis.rtkHooks.enable = lib.mkForce false;
         }
       ];
     }
@@ -51,8 +48,8 @@ assert lib.all (cfg: cfg.profiles.agent-clis.rtkHooks.enable) [
 assert lib.all (p: !(files disabled ? ${p})) targets;
 assert lib.all (p: !(files enabled).${p}.force) targets;
 assert lib.all (p: !(files crokusEnabled ? ${p}) && files dancerEnabled ? ${p}) targets;
-assert !(dancerEnabled.home.activation ? claudeCodeLocalSettings);
-assert !(disabled.home.activation ? claudeCodeLocalSettings);
+assert !(dancerEnabled.home.activation ? claudeCodeRtkMigration);
+assert !(disabled.home.activation ? claudeCodeRtkMigration);
 assert lib.all (cfg: !(files cfg ? ${claudePlugin})) [
   dancerEnabled
   disabled
@@ -63,7 +60,7 @@ assert lib.all
     files cfg ? ${claudePlugin}
     && !(files cfg).${claudePlugin}.force
     && !(cfg.programs.claude-code.settings ? hooks)
-    && lib.elem "claudeCodeSettings" cfg.home.activation.claudeCodeLocalSettings.after
+    && lib.elem "claudeCodeSettings" cfg.home.activation.claudeCodeRtkMigration.after
   )
   [
     enabled
@@ -108,9 +105,9 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   settings="$HOME/.claude/settings.json"
   status_command=${lib.escapeShellArg (lib.getExe agents.ccstatusline)}
   activate_native() { ${claudeActivation enabled "claudeCodeSettings"} }
-  activate_local() { ${claudeActivation enabled "claudeCodeLocalSettings"} }
+  activate_rtk_migration() { ${claudeActivation enabled "claudeCodeRtkMigration"} }
   activate_off() { ${claudeActivation disabled "claudeCodeSettings"} }
-  activate() { activate_native; activate_local; }
+  activate() { activate_native; activate_rtk_migration; }
   errorEcho() { printf '%s\n' "$*" >&2; }
 
   DRY_RUN=1 activate
@@ -118,7 +115,8 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   activate
   test -f "$settings" && test ! -L "$settings"
   test "$(stat -c %a "$settings")" = 600
-  jq -e --arg status "$status_command" 'has("hooks") == false and .statusLine == {
+  jq -e --arg status "$status_command" '.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE == "1" and
+    has("hooks") == false and .statusLine == {
     type:"command",command:$status,padding:0,refreshInterval:10
   }' "$settings"
 
@@ -135,7 +133,7 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   {"theme":"dark","model":"local-model","enabledPlugins":{"example@local":true},
    "permissions":{"allow":["Read"],"deny":["Bash(example)"]},
    "statusLine":{"command":"local-status-line","padding":2,"hideVimMode":true},
-   "env":{"OTHER":"keep"},"hooks":{"Stop":[],"PreToolUse":[
+   "env":{"OTHER":"keep","CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"0"},"hooks":{"Stop":[],"PreToolUse":[
     {"matcher":"Bash","hooks":[{"type":"command","command":"~/.claude/hooks/rtk-rewrite.sh"},{"type":"command","command":"echo rtk hook claude"}]},
     {"matcher":"Read","hooks":[{"type":"prompt","prompt":"check"}]},
     {"matcher":"Bash","hooks":[{"type":"command","command":"rtk hook claude"},{"type":"command","command":"${lib.getExe agents.rtk} hook claude"},{"type":"command","command":"/old/bin/rtk hook claude"}]}
@@ -146,7 +144,7 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   cmp before "$settings"
   activate_off
   jq -S 'del(.statusLine, ."$schema")' "$settings" > off
-  jq -S 'del(.statusLine)' before | cmp - off
+  jq -S 'del(.statusLine) | .env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE = "1"' before | cmp - off
   jq -e --arg status "$status_command" '.statusLine == {
     type:"command",command:$status,padding:0,refreshInterval:10,hideVimMode:true
   }' "$settings"
@@ -172,7 +170,7 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   activate
   test -L "$settings"
   jq -e --arg status "$status_command" '.statusLine.command == $status and
-    .env == {OTHER:"keep",CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:"0"}' "$settings"
+    .env == {OTHER:"keep",CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:"1"}' "$settings"
 
   printf '{"truncated": ' > "$settings"
   cp "$settings" malformed

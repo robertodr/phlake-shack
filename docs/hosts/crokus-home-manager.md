@@ -67,6 +67,10 @@ not edit project hook settings or delete old scripts. Restart Claude after
 switching and check `claude plugin list`. Don't run `rtk init -g` for Claude;
 that would register a second hook.
 
+Home Manager restores Claude's Code Mode preference to `1` on each activation.
+[Claude still requires consent and a supported session](https://code.claude.com/docs/en/code-mode);
+it does not support forcing Code Mode on through managed policy.
+
 ## Shell and signing recovery
 
 The macOS login shell stays zsh. Managed `.zshenv` loads session variables;

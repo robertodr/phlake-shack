@@ -37,7 +37,6 @@ in
   services.ssh-agent.enable = true;
 
   profiles.agent-clis = {
-    codeMode.enable = true;
     egm.enable = true;
     rtkHooks.enable = true;
     sonarqube = {

@@ -5,7 +5,7 @@
   ...
 }:
 let
-  inherit (config.profiles.agent-clis) rtkHooks codeMode;
+  inherit (config.profiles.agent-clis) rtkHooks;
   jsonFormat = pkgs.formats.json { };
   rtkManifest = jsonFormat.generate "claude-code-rtk-manifest.json" {
     name = "hm-rtk";
@@ -35,19 +35,23 @@ lib.mkIf config.programs.claude-code.enable {
     # Claude Code rewrites settings.json itself (e.g. /model and /config).
     mutableSettings = true;
     plugins.hm-rtk = lib.mkIf rtkHooks.enable rtkPlugin;
-    settings.statusLine = {
-      type = "command";
-      command = lib.getExe pkgs.llm-agents.ccstatusline;
-      padding = 0;
-      refreshInterval = 10;
+    settings = {
+      # Claude lets us enforce the saved preference on activation, not force
+      # Code Mode on at runtime (which still requires a supported, opted-in session).
+      env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE = "1";
+      statusLine = {
+        type = "command";
+        command = lib.getExe pkgs.llm-agents.ccstatusline;
+        padding = 0;
+        refreshInterval = 10;
+      };
     };
   };
 
   # Retire the old global RTK entries after linking the personal plugin.
   # The cleanup is idempotent so an older generation can re-add its hook on
-  # rollback without causing duplicates at the next switch. Keep Code Mode
-  # user-overridable; neither operation belongs in the declarative settings.
-  home.activation.claudeCodeLocalSettings = lib.mkIf (rtkHooks.enable || codeMode.enable) (
+  # rollback without causing duplicates at the next switch.
+  home.activation.claudeCodeRtkMigration = lib.mkIf rtkHooks.enable (
     lib.hm.dag.entryAfter [ "claudeCodeSettings" ] (
       lib.hm.generators.mkImpureConfigMerger {
         inherit pkgs;
@@ -55,17 +59,8 @@ lib.mkIf config.programs.claude-code.enable {
         format = "json";
         empty = "{}";
         mode = "600";
-        staticSettings = jsonFormat.generate "claude-code-local-settings.json" { };
-        jqOperation = ''
-          $dynamic
-          ${lib.optionalString rtkHooks.enable ''
-            | (${builtins.readFile ./rtk-hooks.jq})
-          ''}
-          ${lib.optionalString codeMode.enable ''
-            | if ((.env // {}) | has("CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"))
-              then . else .env = ((.env // {}) + {CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "1"}) end
-          ''}
-        '';
+        staticSettings = jsonFormat.generate "claude-code-rtk-migration.json" { };
+        jqOperation = "$dynamic | (${builtins.readFile ./rtk-hooks.jq})";
       }
     )
   );

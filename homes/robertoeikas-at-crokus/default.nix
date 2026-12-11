@@ -39,7 +39,6 @@ in
   };
 
   profiles.agent-clis = {
-    codeMode.enable = true;
     egm.enable = true;
     rtkHooks.enable = true;
     sonarqube.enable = true;
