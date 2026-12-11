@@ -195,6 +195,15 @@ let
       message = "Numtide cache must be configured with its published signature verification key";
     }
     {
+      assertion =
+        let
+          hasSshfs = lib.any (p: lib.getName p == lib.getName pkgs.sshfs);
+        in
+        hasSshfs frameworkConfig.environment.systemPackages
+        && !(hasSshfs (c.environment.systemPackages ++ h.home.packages));
+      message = "SSHFS must be installed on Framework, not Dancer";
+    }
+    {
       assertion = !c.virtualisation.docker.enable && !(c.systemd.services ? docker);
       message = "dancer must not enable the Docker daemon";
     }

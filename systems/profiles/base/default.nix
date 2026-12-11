@@ -69,7 +69,6 @@
       "util-linux"
       "wget" # tool for retrieving files using HTTP, HTTPS, and FTP
       "which" # shows the full path of (shell) commands
-      "sshfs"
       "zip" # compressor/archiver for creating and modifying zipfiles
     ] pkgs;
   };

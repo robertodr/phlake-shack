@@ -106,6 +106,8 @@
   networking.hostName = "kellanved";
   networking.hosts."127.0.0.1" = [ "kenn.localhost" ];
 
+  environment.systemPackages = [ pkgs.sshfs ];
+
   # A memorable, local-only URL for the user-session Kenn Forge service.
   services.nginx = {
     enable = true;
