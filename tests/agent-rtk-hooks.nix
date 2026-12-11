@@ -94,13 +94,46 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   old='read_file(/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-old)'
   inherited='read_file(${agents.rtk})'
   jq -n --arg old "$old" '[$old]' > "$state"
-  jq -n --arg old "$old" --arg inherited "$inherited" '{theme:"test",permissions:{deny:["other"],allow:[$old,$inherited,"local"]}}' > "$settings"
+  jq -n --arg old "$old" --arg inherited "$inherited" '{theme:"test",permissions:{deny:["other"],ask:["prompt"],allow:[$old,$inherited,"local"]}}' > "$settings"
   cp "$settings" before-agy
-  run() { :; }; activate_agy; cmp before-agy "$settings"
-  run() { "$@"; }; activate_agy
-  jq -e --arg old "$old" --arg inherited "$inherited" '.theme == "test" and .permissions.deny == ["other"] and (.permissions.allow | index($old) == null and index("local") != null and index($inherited) != null)' "$settings"
-  jq -e --arg inherited "$inherited" 'length > 0 and index($inherited) == null and all(.[]; startswith("read_file(/nix/store/"))' "$state"
-  cp "$settings" after-agy; activate_agy; cmp after-agy "$settings"
+  cp "$state" before-agy-state
+  # Capture the actual merger and rule template while simulating dry activation.
+  run() { agy_merger=("$1" "$2"); wanted="$3"; }
+  activate_agy
+  cmp before-agy "$settings"
+  cmp before-agy-state "$state"
+  jq -e --arg inherited "$inherited" 'index($inherited) != null and length == (unique | length) and
+    all(.[]; test("^read_file\\(/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+\\)$"))' "$wanted"
+  run() { "$@"; }
+  activate_agy
+  jq -S --arg inherited "$inherited" --slurpfile wanted "$wanted" '
+    .permissions.allow = ([$inherited,"local"] + ($wanted[0] | map(select(. != $inherited))))' before-agy > expected-agy
+  jq -S . "$settings" | cmp - expected-agy
+  jq --arg inherited "$inherited" 'map(select(. != $inherited))' "$wanted" > expected-agy-state
+  cmp expected-agy-state "$state"
+  cp "$settings" after-agy
+  activate_agy
+  cmp after-agy "$settings"
+  cmp expected-agy-state "$state"
+
+  # Simulate rollback to the old rule, then upgrade again. Only rules in the
+  # ownership ledger can be removed, even if a personal rule matches a runtime.
+  "''${agy_merger[@]}" before-agy-state "$settings" "$state"
+  jq -S --arg inherited "$inherited" --arg old "$old" '.permissions.allow = [$inherited,"local",$old]' before-agy > expected-rollback
+  jq -S . "$settings" | cmp - expected-rollback
+  cmp before-agy-state "$state"
+  activate_agy
+  cmp after-agy "$settings"
+  cmp expected-agy-state "$state"
+
+  # Refuse broad grants without changing settings or ownership.
+  printf '["read_file(/nix/store)"]\n' > invalid-agy-rules
+  if "''${agy_merger[@]}" invalid-agy-rules "$settings" "$state"; then
+    echo 'Unexpected acceptance of a store-wide grant' >&2
+    exit 1
+  fi
+  cmp after-agy "$settings"
+  cmp expected-agy-state "$state"
 
   settings="$HOME/.claude/settings.json"
   status_command=${lib.escapeShellArg (lib.getExe agents.ccstatusline)}
