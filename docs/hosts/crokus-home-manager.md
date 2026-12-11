@@ -65,9 +65,12 @@ extension downloads and credentials; generation rollback alone is insufficient.
 
 The macOS login shell stays zsh. Managed `.zshenv` loads session variables;
 `.zshrc` hands interactive sessions to Fish, except when launched from Fish or
-with a zsh command string. Existing `.zprofile` remains unmanaged, including
-Homebrew setup. Do not add a managed replacement without reviewing conflicts.
-Fish's login setup puts Nix profiles back ahead of system paths.
+with a zsh command string. Crokus opts out of Home Manager 26.11's generated
+`.zprofile` so the existing Homebrew hook stays in your own file. Login shells
+load Home Manager's session variables from `.zshenv` instead, then zsh reads your
+local `.zprofile` as usual. Don't move or overwrite it to resolve an activation
+collision with an older revision. Fish's login setup puts Nix profiles back ahead
+of system paths.
 
 For plain zsh, start `zsh` from Fish. If Fish startup breaks, open Terminal's
 *Shell ▸ New Command…* with `/bin/zsh -f`, then activate a retained generation.

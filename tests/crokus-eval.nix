@@ -48,6 +48,12 @@ let
       cfg.programs.zsh.enable
       && cfg.programs.zsh.dotDir == cfg.home.homeDirectory
       && pkgs.lib.hasInfix "exec " cfg.programs.zsh.initContent;
+    zsh-keeps-local-profile =
+      !(builtins.any (file: file.enable && pkgs.lib.removePrefix "./" file.target == ".zprofile") (
+        builtins.attrValues cfg.home.file
+      ))
+      && pkgs.lib.hasInfix "[[ -o login ]]" cfg.programs.zsh.envExtra
+      && pkgs.lib.hasInfix "/etc/profile.d/hm-session-vars.sh" cfg.programs.zsh.envExtra;
     assertions = builtins.all (item: item.assertion) cfg.assertions;
     activation = builtins.isString home.activationPackage.drvPath;
     native-packages = builtins.all (package: package.system == "aarch64-darwin") cfg.home.packages;

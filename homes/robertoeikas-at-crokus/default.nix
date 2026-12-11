@@ -45,6 +45,10 @@ in
     sonarqube.enable = true;
   };
 
+  # Home Manager 26.11 generates this file even with an empty profileExtra.
+  # Keep the existing login-shell profile (including the Homebrew hook) local.
+  home.file."./.zprofile".enable = false;
+
   programs = {
     claude-code.enable = true;
 
@@ -62,6 +66,12 @@ in
     zsh = {
       enable = true;
       dotDir = config.home.homeDirectory;
+      # The module already loads these in .zshenv for non-login shells.
+      envExtra = ''
+        if [[ -o login ]]; then
+          . "${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh"
+        fi
+      '';
       initContent = lib.mkBefore ''
         if [[ $(/bin/ps -o comm= -p $PPID) != *fish && -z $ZSH_EXECUTION_STRING ]]; then
           [[ -o login ]] && exec ${fish} --login
