@@ -79,11 +79,11 @@ address.
 
 ## GitButler forge authentication over SSH
 
-After deploying the update and starting a fresh user session (for example,
-after the next planned reboot), run `unlock-keyring` from a Dancer SSH
-terminal. An already running daemon may still be the old version.
-If no login keyring exists, choose and confirm a non-empty passphrase (not a
-forge token). Otherwise use the existing keyring’s passphrase, which may be
+Interactive SSH shells with a terminal run `unlock-keyring` automatically.
+You can also run it manually to retry. After an upgrade, a daemon that's
+already running may still be the old version until the next fresh user
+session. If no login keyring exists, choose and confirm a non-empty passphrase
+(not a forge token). Otherwise use the existing keyring’s passphrase, which may be
 your console login password. Run first-time setup from one session, without
 another keyring manager changing the default at the same time.
 
@@ -92,10 +92,12 @@ sets it as the default if none exists. It leaves an existing default alone;
 if you brought your own default, verify that it is password-protected before
 running `but config forge auth` from your repo.
 
-SSH key login does not unlock the keyring, and disconnecting SSH does not by
-itself relock it. Run `unlock-keyring` again after a reboot or daemon restart.
-You do not need to repeat forge authentication unless the saved token expires
-or is revoked.
+SSH key authentication does not supply the keyring passphrase. After a reboot
+or daemon restart, the next interactive SSH shell prompts if the keyring is
+still locked. A local console password login can unlock it through PAM if the
+password matches the login keyring passphrase; the LUKS unlock is separate.
+Disconnecting SSH does not by itself relock the keyring. Repeat forge
+authentication only if the saved token expires or is revoked.
 
 ## Updates from Kellanved
 

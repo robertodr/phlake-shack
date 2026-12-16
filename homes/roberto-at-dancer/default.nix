@@ -59,6 +59,13 @@ in
   };
 
   programs = {
+    # Bash hands interactive logins off to Fish on Dancer.
+    fish.interactiveShellInit = ''
+      if set -q SSH_TTY; and test -n "$SSH_TTY"; and isatty stdin
+        ${lib.getExe unlockKeyring} >/dev/null
+      end
+    '';
+
     codex.enable = true;
     antigravity-cli.enable = true;
     t3code = {
