@@ -1,8 +1,8 @@
 # Oleafly
 
-This directory packages Oleafly v0.4.14 from source, based on the recipe from
-[Nixpkgs PR #596607](https://github.com/NixOS/nixpkgs/pull/596607), commit
-[`0f57cf67f36a`](https://github.com/robertodr/nixpkgs/commit/0f57cf67f36a1ff8c3feeafe9a9daead85a3d7d8).
+This directory packages [Oleafly v0.4.15](https://github.com/Oleafly/Oleafly/releases/tag/v0.4.15)
+from source, based on the recipe from
+[Nixpkgs PR #596607](https://github.com/NixOS/nixpkgs/pull/596607).
 Neither of this flake's locked Nixpkgs inputs provides `oleafly`. The flake's
 `.#oleafly` and Kellanved's `pkgs.oleafly` both use the local `default.nix`
 with the locked stable package set, not the PR's package set or the unstable
@@ -59,6 +59,9 @@ need a token, `cachix use`, or changes to daemon settings on Kellanved.
 - Rust/Tauri and TypeScript/Vite build from pinned sources. Some npm dependencies
   ship precompiled WASM; see [wasm-sources.md](wasm-sources.md) for provenance and
   limits. No upstream desktop binary or AppImage is used.
+- Dictation builds the vendored whisper.cpp from source and uses Nixpkgs ALSA
+  for microphone capture. Upstream's x86 CPU checks still apply; speech models
+  are downloaded separately on demand.
 - Nix supplies the compilers, Biber, and language servers. The wrapper uses
   fixed TexLab and Tinymist paths; the Typst catalog describes only compatible
   packaged tools and offers no vendor downloads. See [UPSTREAM.md](UPSTREAM.md).
@@ -75,10 +78,9 @@ need a token, `cachix use`, or changes to daemon settings on Kellanved.
 
 Run the package checks above against this flake's lock. They cover installed
 binaries and resources, offline Typst builds and pin handling, the packaged LSP
-servers, and writable template copies. The historical PR build on Nixpkgs
-master also ran an isolated Xvfb/D-Bus smoke test for IPC and generated launcher
-entries. These checks do not cover real sign-in, native tray behavior, or
-notification clicks.
+servers, writable template copies, and launchers. The v0.4.14 PR build also
+ran an isolated Xvfb/D-Bus smoke test for IPC. These checks do not cover real
+sign-in, native tray behavior, or notification clicks.
 
 To exercise a local build, quit any existing Oleafly instance and use a separate
 library. `OLEAFLY_DATA_DIR` relocates settings as well as projects:

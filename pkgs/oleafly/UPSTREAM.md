@@ -1,6 +1,6 @@
 # External language-server support
 
-Oleafly v0.4.14 ships external language-server support from
+Oleafly has shipped external language-server support since v0.4.14, from
 [Oleafly #519](https://github.com/Oleafly/Oleafly/pull/519), resolving
 [#470](https://github.com/Oleafly/Oleafly/issues/470). It contains upstream commit
 `2b0070cae77ed85402ad5fccfae8e632adc5e996`, so the v0.4.13 backport is no longer
@@ -76,7 +76,7 @@ the complete desktop Rust test suite.
 
 ## Writable template copies (separate downstream fix)
 
-`writable-template-copies.patch` still applies to v0.4.14. Rust's `fs::copy`
+`writable-template-copies.patch` still applies to v0.4.15. Rust's `fs::copy`
 preserves permissions: a bundled `0444` template otherwise becomes a read-only
 project file, so project creation fails when preview contents overwrite it.
 Copied files gain owner-write permission on Unix, preserving other mode bits;
@@ -90,7 +90,7 @@ The independently prepared upstream fix with native core tests is preserved at
 [oleafly-template-fix.patch](../../docs/development/oleafly-template-fix.patch).
 Its historical baseline is `65782b79c9df73a98ccb87f0e2b30ac05a5de24f`;
 the two regressions failed before the fix and the core suite passed afterward
-(756 tests). That historical result is not a v0.4.14 full-suite result.
+(756 tests). That historical result is not a full-suite result for this package.
 
 Oleafly's [CLA](https://github.com/Oleafly/Oleafly/blob/main/.github/CONTRIBUTING_CLA.md)
 requires human review and acceptance; the agent has not provided acceptance.

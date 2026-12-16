@@ -29,38 +29,21 @@
 +    "os:default"
    ]
  }
---- a/src-tauri/src/commands.rs
-+++ b/src-tauri/src/commands.rs
-@@ -116,6 +116,9 @@
- /// self-update.
- #[tauri::command]
- pub fn updater_self_installable() -> bool {
-+    if crate::updater::NIX_MANAGED {
-+        return false;
-+    }
-     if cfg!(target_os = "linux") {
-         std::env::var_os("APPIMAGE")
-             .is_some_and(|image| appimage_replaceable(std::path::Path::new(&image)))
 --- a/src-tauri/src/lib.rs
 +++ b/src-tauri/src/lib.rs
-@@ -569,9 +569,10 @@
+@@ -664,7 +664,7 @@
  
      #[cfg(desktop)]
      {
--        builder = builder
--            .plugin(tauri_plugin_updater::Builder::new().build())
--            .plugin(tauri_plugin_process::init());
-+        if !updater::NIX_MANAGED {
-+            builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
-+        }
-+        builder = builder.plugin(tauri_plugin_process::init());
-         if let Some(plugin) = quick_capture::plugin() {
-             builder = builder.plugin(plugin);
+-        if flatpak::app_id().is_none() {
++        if !updater::NIX_MANAGED && flatpak::app_id().is_none() {
+             builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
          }
+         builder = builder.plugin(tauri_plugin_process::init());
 --- a/src-tauri/src/updater.rs
 +++ b/src-tauri/src/updater.rs
 @@ -9,6 +9,9 @@
- use tauri::{ipc::Channel, Emitter, Manager, Resource, ResourceId, Runtime, State, Url, Webview};
+ use tauri::{ipc::Channel, Manager, Resource, ResourceId, Runtime, State, Url, Webview};
  use tokio::sync::{oneshot, watch};
  
 +pub const NIX_MANAGED: bool = option_env!("OLEAFLY_NIX_MANAGED_UPDATES").is_some();
@@ -69,29 +52,29 @@
  const DOWNLOAD_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
  const DOWNLOAD_TOTAL_TIMEOUT: Duration = Duration::from_secs(2 * 60 * 60);
  const SETTLEMENT_TIMEOUT: Duration = Duration::from_secs(3 * 60);
-@@ -294,6 +297,9 @@
+@@ -365,6 +368,9 @@
      rid: ResourceId,
      on_event: Channel<DownloadEvent>,
  ) -> Result<ResourceId, String> {
 +    if NIX_MANAGED {
 +        return Err(NIX_UPDATE_MESSAGE.into());
 +    }
-     require_window(
-         webview.label(),
-         webview.window().label(),
-@@ -419,6 +425,9 @@
+     require_window(webview.label(), webview.window().label(), true)?;
+     if state.downloading.swap(true, Ordering::AcqRel) {
+         return Err("An update is already downloading.".into());
+@@ -486,6 +492,9 @@
      state: State<'_, UpdateState>,
      rid: ResourceId,
  ) -> Result<(), String> {
 +    if NIX_MANAGED {
 +        return Err(NIX_UPDATE_MESSAGE.into());
 +    }
-     require_window(
-         webview.label(),
-         webview.window().label(),
-@@ -483,6 +492,34 @@
- mod tests {
-     use super::*;
+     require_window(webview.label(), webview.window().label(), true)?;
+     let downloaded = webview
+         .resources_table()
+@@ -624,6 +633,33 @@
+         assert_eq!(replaceable, takes_files);
+     }
  
 +    #[tokio::test]
 +    async fn nix_managed_update_commands_reject_without_a_plugin() {
@@ -111,7 +94,6 @@
 +            .unwrap();
 +        let webview: Webview<tauri::test::MockRuntime> = window.as_ref().clone();
 +
-+        assert!(!crate::commands::updater_self_installable());
 +        let download_error =
 +            download_update(webview.clone(), app.state(), 0, Channel::new(|_| Ok(())))
 +                .await

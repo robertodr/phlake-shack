@@ -1,9 +1,9 @@
 --- a/src-tauri/src/quick_capture.rs
 +++ b/src-tauri/src/quick_capture.rs
-@@ -91,7 +91,50 @@
+@@ -92,7 +92,50 @@
      let _ = app.set_dock_visibility(false);
  }
- 
+
 +#[cfg(target_os = "linux")]
 +fn profile_wrapper(packaged: std::path::PathBuf, profiles: impl IntoIterator<Item = std::path::PathBuf>) -> std::path::PathBuf {
 +    let Ok(canonical) = packaged.canonicalize() else {
@@ -51,19 +51,19 @@
      let exe = std::env::current_exe().unwrap_or_default();
      let appimage = std::env::var_os("APPIMAGE")
          .filter(|value| cfg!(target_os = "linux") && !value.is_empty())
-@@ -153,6 +196,9 @@
+@@ -157,6 +200,9 @@
  }
- 
+
  fn this_launch_command() -> Option<String> {
 +    if let Some(wrapper) = nix_desktop_launcher() {
 +        return launch_command(None, Some(wrapper.to_string_lossy().into_owned()));
 +    }
-     let exe = std::env::current_exe()
-         .ok()
-         .map(|path| path.to_string_lossy().into_owned());
-@@ -524,6 +570,31 @@
+     if let Some(app_id) = crate::flatpak::app_id() {
+         return Some(crate::flatpak::run_command(app_id, FLAG));
      }
- 
+@@ -535,6 +581,31 @@
+     }
+
      #[test]
 +    #[cfg(target_os = "linux")]
 +    fn nix_quick_capture_uses_the_wrapped_desktop() {
@@ -95,7 +95,7 @@
              launch_command(
 --- a/src-tauri/src/daemon_handoff.rs
 +++ b/src-tauri/src/daemon_handoff.rs
-@@ -89,6 +89,9 @@ fn app_launch(appimage: Option<&Path>) -> Option<AppLaunch> {
+@@ -89,6 +89,9 @@
      if cfg!(target_os = "macos") {
          return Some(AppLaunch::MacBundle(BUNDLE_ID));
      }
@@ -105,7 +105,9 @@
      match appimage {
          Some(image) => Some(AppLaunch::AppImage(image.to_path_buf())),
          None => std::env::current_exe().ok().map(AppLaunch::Program),
-@@ -1178,4 +1181,7 @@
+@@ -1176,6 +1179,9 @@
+ }
+
  fn login_exec() -> LoginExec {
 +    if let Some(wrapper) = crate::quick_capture::nix_desktop_launcher() {
 +        return login_item::login_exec(&login_item::HELPER, &wrapper, None);
@@ -116,10 +118,9 @@
 --- a/src-tauri/src/daemon_handoff/tests.rs
 +++ b/src-tauri/src/daemon_handoff/tests.rs
 @@ -30,6 +30,24 @@
- fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
      mutex.lock().unwrap_or_else(PoisonError::into_inner)
  }
-+
+
 +#[test]
 +#[cfg(target_os = "linux")]
 +fn nix_background_helper_uses_the_wrapped_desktop() {
@@ -137,6 +138,7 @@
 +        .any(|line| line == format!("TryExec={}", wrapper.display())));
 +    assert!(!entry.contains(".oleafly-desktop-wrapped"));
 +}
-
++
  fn sorted(mut ids: Vec<String>) -> Vec<String> {
      ids.sort();
+     ids

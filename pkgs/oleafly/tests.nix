@@ -43,7 +43,7 @@ runCommand "oleafly-install-check"
       pdfjs-dist/wasm/LICENSE_QCMS SOURCES.md \
       excalidraw/{LICENSE,harfbuzzjs-LICENSE,harfbuzz-COPYING,fonteditor-core-LICENSE,woff2-LICENSE,brotli-LICENSE} \
       hunspell-asm/{LICENSE,hunspell-NOTICE,hunspell-COPYING,hunspell-COPYING.LESSER,hunspell-COPYING.MPL} \
-      pica/LICENSE csl/README.md unimath/LPPL-1.3c.txt \
+      pica/LICENSE csl/README.md unimath/LPPL-1.3c.txt whisper.cpp/LICENSE \
       excalidraw/fonts/{README.md,Cascadia-OFL.txt,LiberationSans-OFL.txt,Assistant-OFL.txt,Lilita-OFL.txt,Nunito-OFL.txt,Virgil-OFL.md,Xiaolai-OFL.txt} \
       dictionaries/{de_DE,en_AU,en_GB,en_US,fr_FR}/LICENSE; do
       test -s "$docDir/third-party/$notice"
@@ -61,6 +61,11 @@ runCommand "oleafly-install-check"
     done
     find ${package}/share/applications -name '*.desktop' -print0 \
       | xargs -0 -r desktop-file-validate
+    for entry in "${package}"/share/applications/*.desktop \
+      "${package}"/share/kio/servicemenus/*.desktop \
+      "${package}"/share/nemo/actions/*.nemo_action; do
+      grep -F 'Exec=${package}/bin/oleafly-desktop ' "$entry"
+    done
 
     # The sidecars must stay direct symlinks into their own Nix closures.
     for tool in tectonic typst pandoc; do

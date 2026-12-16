@@ -2,11 +2,13 @@
   lib,
   stdenv,
   stdenvNoCC,
+  alsa-lib,
   bash,
   bubblewrap,
   cacert,
   cascadia-code,
   closureInfo,
+  cmake,
   coreutils,
   curl,
   rustPlatform,
@@ -81,7 +83,7 @@ assert lib.assertMsg (
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "oleafly";
-  version = "0.4.14";
+  version = "0.4.15";
 
   __structuredAttrs = true;
 
@@ -89,7 +91,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "Oleafly";
     repo = "Oleafly";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-H3Sob21wyN+OZF6ihMe6mvRIqYiUT8VVp5q2c1rMuQU=";
+    hash = "sha256-bV56aD+qFKb8YLmu7tpD31ATVMrPeIxVUPBHaCVKzyQ=";
   };
 
   patches = [
@@ -100,23 +102,29 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ./sqlite-foreign-keys.patch
   ];
 
-  cargoHash = "sha256-xvfYV4Oxoojw2HPLJflcrVhu59Pv1N8i+00nt+Y642M=";
+  cargoHash = "sha256-gObETnZs8yACQl2+kmV3a23kGdnyTtFR0w7Yl3qnkbE=";
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_11;
     fetcherVersion = 5;
-    hash = "sha256-gfZb+zp0A7oZA9m7Xb0uRpDb0del7LtJ62wDowVuG98=";
+    hash = "sha256-wbyUll2ncXbgdUl8zBCy24MOgy/9iUztjlvchcjGTzg=";
   };
 
   nativeBuildInputs = [
     cargo-tauri.hook
+    cmake
+    rustPlatform.bindgenHook
     pkg-config
     jq
     wrapGAppsHook3
   ];
 
+  # Only the whisper-rs-sys Cargo build script invokes CMake.
+  dontUseCmakeConfigure = true;
+
   buildInputs = [
+    alsa-lib
     dbus
     openssl
     webkitgtk_4_1
@@ -137,10 +145,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # These describe vendor binaries that are not shipped by this package.
     rm src-tauri/resources/licenses/{pandoc-3.9.0.2-SOURCE.md,tinymist-0.15.8-LICENSE}
 
-    # The upstream launcher dispatches command-line arguments to the CLI.
+    # The upstream launcher resolves the adjacent CLI and desktop wrappers.
     substituteInPlace src-tauri/linux/oleafly \
-      --replace-fail /usr/bin/oleafly-desktop "$out/bin/oleafly-desktop" \
-      --replace-fail /usr/bin/oleafly-cli "$out/bin/oleafly-cli"
+      --replace-fail 'dirname ' '${lib.getExe' coreutils "dirname"} ' \
+      --replace-fail 'readlink -f' '${lib.getExe' coreutils "readlink"} -f'
 
     # Tauri's build script stages the compilers even when making no AppImage.
     # Use Nix-built tools, not scripts/fetch-*.sh's prebuilt downloads.
@@ -162,6 +170,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   env = sandboxEnv // {
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
     CARGO_PROFILE_RELEASE_LTO = "thin";
+    # Do not specialize the bundled whisper.cpp to the build machine's CPU.
+    GGML_NATIVE = "OFF";
     LIBSQLITE3_SYS_USE_PKG_CONFIG = true;
     OLEAFLY_NIX_MANAGED_UPDATES = "1";
     OLEAFLY_NIX_DESKTOP_LAUNCHER = "${placeholder "out"}/bin/oleafly-desktop";
@@ -368,6 +378,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     install -Dm644 src-tauri/resources/typst-toolchain.json "$out/share/oleafly/typst-toolchain.json"
     cp -r --no-preserve=mode ${finalAttrs.passthru.frontend}/third-party "$docDir/"
     install -Dm644 ${./wasm-sources.md} "$docDir/third-party/SOURCES.md"
+    # Dictation links the whisper.cpp sources that Cargo vendors with whisper-rs-sys.
+    install -Dm644 ${finalAttrs.cargoDeps}/source-registry-*/whisper-rs-sys-*/whisper.cpp/LICENSE \
+      "$docDir/third-party/whisper.cpp/LICENSE"
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (
         path: notice: ''install -Dm644 ${notice} "$docDir/third-party/"${lib.escapeShellArg path}''
@@ -390,8 +403,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
       --subst-var-by tinymistVersion ${lib.escapeShellArg tinymist.version}
     install -Dm644 "$docDir/NIXPKGS.md" "$out/lib/Oleafly/resources/licenses/NIXPKGS.md"
     install -Dm644 "$docDir/pandoc-COPYING.md" "$out/lib/Oleafly/resources/licenses/pandoc-COPYING.md"
+    substituteInPlace "$out"/share/applications/*.desktop \
+      --replace-fail 'Exec=oleafly-desktop ' "Exec=$out/bin/oleafly-desktop "
     substituteInPlace \
-      "$out"/share/applications/*.desktop \
       "$out"/share/kio/servicemenus/*.desktop \
       "$out"/share/nemo/actions/*.nemo_action \
       --replace-fail /usr/bin/oleafly-desktop "$out/bin/oleafly-desktop"
