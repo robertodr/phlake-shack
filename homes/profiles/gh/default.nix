@@ -3,6 +3,7 @@
   programs.gh = {
     enable = true;
     extensions = [
+      pkgs.gh-actions-lock
       pkgs.gh-dash
       pkgs.gh-stack
     ];
