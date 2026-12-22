@@ -160,8 +160,11 @@ in
 
       # RTK ships the Pi extension itself; keep rewrite rules in the installed RTK
       # version rather than maintaining a separate command-rewriting implementation.
+      # RTK checks PATH even when invoked by absolute path. Home Manager's
+      # activation PATH does not include packages from the user's profile.
       installPiRtk = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${lib.getExe pkgs.llm-agents.rtk} init --agent pi --global
+        PATH="${lib.makeBinPath [ pkgs.llm-agents.rtk ]}:$PATH" \
+          run ${lib.getExe pkgs.llm-agents.rtk} init --agent pi --global
       '';
     };
   };

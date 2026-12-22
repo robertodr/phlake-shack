@@ -76,6 +76,15 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
     ln -s ${(files enabled).${p}.source} "$HOME/${p}"
   '') targets}
   rtk=${lib.getExe agents.rtk}
+  # Activation must work before RTK is visible through the user's profile.
+  (
+    export PATH=${lib.makeBinPath [ pkgs.gnugrep ]}
+    unset PI_CODING_AGENT_DIR
+    run() { "$@"; }
+    ${enabled.home.activation.installPiRtk.data} 2>pi-rtk-stderr
+    test -s "$HOME/.pi/agent/extensions/rtk.ts"
+    if grep -F 'is not on your PATH' pi-rtk-stderr; then exit 1; fi
+  )
   jq -e --arg cmd "$rtk hook codex" '. == {hooks:{PreToolUse:[{matcher:"Bash", hooks:[{type:"command",command:$cmd}]}]}}' "$HOME/.codex/hooks.json"
   jq -e --arg cmd "$rtk hook antigravity" '. == {"rtk-rewrite":{enabled:true,PreToolUse:[{matcher:"run_command",hooks:[{type:"command",command:$cmd,timeout:10}]}]}}' "$HOME/${plugin}/hooks.json"
   mkdir -p "$HOME/${dirOf plugin}/neighbor"
