@@ -15,6 +15,11 @@ let
       && cfg.programs.direnv.enable
       && cfg.programs.starship.enable
       && cfg.programs.pi-coding-agent.enable;
+    t3code-desktop =
+      builtins.elem "t3code-desktop" names
+      && cfg.targets.darwin.copyApps.enable
+      && !cfg.programs.t3code.server.enable
+      && !(cfg.launchd.agents ? t3code);
     no-linux-profiler = !(builtins.elem "perf" names) && !(builtins.elem "perf-tools" names);
     no-linux-only-tools =
       !(builtins.any (name: builtins.elem name names) [

@@ -20,6 +20,17 @@ in
     username = "robertoeikas";
     homeDirectory = "/Users/robertoeikas";
     stateVersion = "26.05";
+    packages = [
+      (pkgs.llm-agents.t3code-desktop.override {
+        t3code = pkgs.llm-agents.t3code.override {
+          # Finder launches do not inherit the shell's PATH.
+          providerPackages = [
+            config.programs.codex.package
+            config.programs.claude-code.finalPackage
+          ];
+        };
+      })
+    ];
     # Home Manager cannot clean up this regular file left by the old installer.
     activation.removeLegacyHerdrPiIntegration = lib.mkIf (!config.programs.herdr.enable) (
       lib.hm.dag.entryAfter [ "linkGeneration" ] ''
@@ -62,6 +73,7 @@ in
 
   programs = {
     claude-code.enable = true;
+    codex.enable = true;
     herdr.enable = false;
 
     # fish's macOS login setup (__fish_macos_set_env) rebuilds PATH from

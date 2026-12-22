@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Kellanved | Claude Code, Codex, Pi, Antigravity CLI | On |
 | Dancer | Codex, Pi, Antigravity CLI | Off |
-| Crokus | Claude Code, Pi | On |
+| Crokus | Claude Code, Codex, Pi | On |
 
 Activate your usual host configuration and restart the clients (or run `/reload` in Pi). If the new files are not tracked yet, use a `path:` flake reference, e.g. `sudo nixos-rebuild switch --flake "path:$PWD#kellanved"`.
 

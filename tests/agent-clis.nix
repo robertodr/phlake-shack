@@ -52,7 +52,6 @@ let
       files = managed home;
       installed = package: builtins.elem package.outPath (map (p: p.outPath) home.config.home.packages);
       context = ../homes/profiles/agent-clis/AGENTS.md;
-      codex = host != "crokus";
       antigravity = host != "crokus";
       claude = host != "dancer";
       piSonarqube = ".pi/agent/hm-packages/sonarqube";
@@ -66,9 +65,9 @@ let
           && installed agents.annot
           && installed agents.plannotator
           && installed agents.claude-code == claude
-          && programs.codex.enable == codex
-          && (!codex || programs.codex.package == agents.codex)
-          && installed agents.codex == codex
+          && programs.codex.enable
+          && programs.codex.package == agents.codex
+          && installed agents.codex
           && programs.antigravity-cli.enable == antigravity
           && !installed agents.antigravity-cli
           && (!antigravity || installed programs.antigravity-cli.package)
@@ -86,9 +85,9 @@ let
           &&
             (programs.claude-code.settings.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE or null)
             == (if claude then "1" else null)
-          && (programs.codex.settings.features.code_mode or false) == codex
+          && programs.codex.settings.features.code_mode
           && (
-            !codex
+            !(linux ? ${host})
             || (
               let
                 requirements = self.nixosConfigurations.${host}.config.environment.etc."codex/requirements.toml";
@@ -104,8 +103,8 @@ let
           in
           home.config.profiles.agent-clis.egm.enable
           && (files ? ".gemini/config/plugins/egm") == antigravity
-          && (files ? ".codex/plugins/cache/egm") == codex
-          && (files ? ".codex/marketplaces/egm") == codex
+          && files ? ".codex/plugins/cache/egm"
+          && files ? ".codex/marketplaces/egm"
           && (files ? ".claude/skills/egm") == claude
           && (!claude || files.".claude/skills/egm".source.name == pin)
           && (
@@ -118,17 +117,16 @@ let
           && files ? ${piSonarqube}
           && builtins.elem "./hm-packages/sonarqube" programs.pi-coding-agent.settings.packages
           && (files ? ".gemini/config/plugins/sonarqube") == antigravity
-          && (files ? ".codex/plugins/cache/sonar") == codex
-          && (files ? ".codex/marketplaces/sonar") == codex
-          && (programs.codex.settings.plugins."sonarqube@sonar".enabled or false) == codex
-          && ((programs.codex.settings.marketplaces or { }) ? sonar) == codex
+          && files ? ".codex/plugins/cache/sonar"
+          && files ? ".codex/marketplaces/sonar"
+          && programs.codex.settings.plugins."sonarqube@sonar".enabled
+          && programs.codex.settings.marketplaces ? sonar
           && (files ? ".claude/skills/sonarqube") == claude
           && (!claude || toString files.".claude/skills/sonarqube".source == piBundle)
           && (!antigravity || toString files.".gemini/config/plugins/sonarqube".source == piBundle)
-          && (!codex || toString files.".codex/marketplaces/sonar".source == piBundle);
+          && toString files.".codex/marketplaces/sonar".source == piBundle;
         disabled-files =
-          (codex || noTree ".codex")
-          && (antigravity || noTree ".gemini")
+          (antigravity || noTree ".gemini")
           && (claude || (noTree ".claude" && noTree ".config/ccstatusline"));
         pi =
           let
@@ -141,9 +139,11 @@ let
           ) home.config.home.packages
           && files ? ".pi/agent/extensions/bounded-compaction";
         common-context = lib.all (target: files.${target}.source == context && !files.${target}.force) (
-          [ ".pi/agent/AGENTS.md" ]
+          [
+            ".pi/agent/AGENTS.md"
+            ".codex/AGENTS.md"
+          ]
           ++ lib.optional claude ".claude/CLAUDE.md"
-          ++ lib.optional codex ".codex/AGENTS.md"
           ++ lib.optional antigravity ".gemini/AGENTS.md"
         );
         mcp =
@@ -161,7 +161,7 @@ let
                 ]
             )
           )
-          && programs.codex.enableMcpIntegration == codex
+          && programs.codex.enableMcpIntegration
           && programs.claude-code.enableMcpIntegration == claude
           && programs.antigravity-cli.enableMcpIntegration == antigravity
           && (antigravity || programs.antigravity-cli.mcpServers == { })
@@ -171,8 +171,8 @@ let
           );
         writable-codex-settings =
           !(files ? ".codex/config.toml")
-          && programs.codex.mutableSettings == codex
-          && (home.config.home.activation ? codexMutableSettings) == codex;
+          && programs.codex.mutableSettings
+          && home.config.home.activation ? codexMutableSettings;
         writable-claude-settings =
           !(files ? ".claude.json")
           && !(files ? ".claude/settings.json")

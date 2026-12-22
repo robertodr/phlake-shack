@@ -24,12 +24,13 @@ let
     lib.mapAttrs' (_: f: lib.nameValuePair f.target f) (lib.filterAttrs (_: f: f.enable) cfg.home.file);
   plugin = ".gemini/config/plugins/rtk";
   claudePlugin = ".claude/skills/hm-rtk";
-  targets = [
-    ".codex/hooks.json"
+  codexHook = ".codex/hooks.json";
+  agyTargets = [
     "${plugin}/plugin.json"
     "${plugin}/hooks.json"
     "${plugin}/rules/AGENTS.md"
   ];
+  targets = [ codexHook ] ++ agyTargets;
   agents = pkgs.llm-agents;
   claudeActivation =
     cfg: name:
@@ -47,7 +48,9 @@ assert lib.all (cfg: cfg.profiles.agent-clis.rtkHooks.enable) [
 ];
 assert lib.all (p: !(files disabled ? ${p})) targets;
 assert lib.all (p: !(files enabled).${p}.force) targets;
-assert lib.all (p: !(files crokusEnabled ? ${p}) && files dancerEnabled ? ${p}) targets;
+assert lib.all (p: files dancerEnabled ? ${p}) targets;
+assert lib.all (p: !(files crokusEnabled ? ${p})) agyTargets;
+assert files crokusEnabled ? ${codexHook} && !(files crokusEnabled).${codexHook}.force;
 assert !(dancerEnabled.home.activation ? claudeCodeRtkMigration);
 assert !(disabled.home.activation ? claudeCodeRtkMigration);
 assert lib.all (cfg: !(files cfg ? ${claudePlugin})) [

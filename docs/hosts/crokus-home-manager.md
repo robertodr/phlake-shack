@@ -6,7 +6,7 @@ configuration, not macOS system settings, Homebrew or the Linux desktop.
 **Run as that user, never with sudo.** A Linux evaluation is not a native Mac
 build or an activation test.
 
-Crokus manages Pi and Claude Code, not Codex, Antigravity CLI, or Herdr.
+Crokus manages Pi, Claude Code, and Codex CLI, not Antigravity CLI or Herdr.
 
 ## Routine updates
 
@@ -24,13 +24,23 @@ With `NH_FLAKE` pointing to `~/phlake-shack`, the equivalent commands from any
 directory are `nh home build` and `nh home switch --ask`. Session-variable changes
 require a fresh terminal. Do not add nh's input-update flags just to rebuild.
 
+When adding Codex to an existing setup, back up `~/.codex` before switching and
+inspect any conflicts with managed files such as `AGENTS.md` and `hooks.json`.
+Home Manager merges declared settings into the writable `config.toml`, preserving
+unrelated settings. After switching, run `codex --version` and, if needed,
+`codex login`.
+
+Open T3 Code (Beta) in `~/Applications/Home Manager Apps` or run
+`t3code-desktop` from a terminal. The app uses the managed Codex and Claude Code
+executables; Crokus does not run a separate T3 Code background service.
+
 To roll back, select a retained generation from `home-manager generations` and
 run its `activate` script. Rollback does not restore mutable application state.
 
 ## First adoption or recovery bootstrap
 
 Back up existing shell/Git/SSH/config files and mutable `.pi/agent`, `.claude`,
-and RTK state privately outside the checkout. Keep a working terminal open.
+`.codex`, and RTK state privately outside the checkout. Keep a working terminal open.
 Home Manager refuses conflicting unmanaged files: compare `result/home-files`
 and inspect `result/activate`, then deliberately merge/move conflicts. Do not
 force adoption or delete files blindly. This target has no automatic `.bak`
