@@ -76,8 +76,8 @@ the complete desktop Rust test suite.
 
 ## Writable template copies (separate downstream fix)
 
-`writable-template-copies.patch` still applies to v0.4.15. Rust's `fs::copy`
-preserves permissions: a bundled `0444` template otherwise becomes a read-only
+`writable-template-copies.patch` is still needed because Rust's `fs::copy`
+preserves permissions. Without it, a bundled `0444` template becomes a read-only
 project file, so project creation fails when preview contents overwrite it.
 Copied files gain owner-write permission on Unix, preserving other mode bits;
 non-Unix platforms clear the read-only attribute. Sources stay unchanged.

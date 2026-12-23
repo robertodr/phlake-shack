@@ -1,6 +1,6 @@
 # Oleafly
 
-This directory packages [Oleafly v0.4.15](https://github.com/Oleafly/Oleafly/releases/tag/v0.4.15)
+This directory packages [Oleafly v0.5.0](https://github.com/Oleafly/Oleafly/releases/tag/v0.5.0)
 from source, based on the recipe from
 [Nixpkgs PR #596607](https://github.com/NixOS/nixpkgs/pull/596607).
 Neither of this flake's locked Nixpkgs inputs provides `oleafly`. The flake's
