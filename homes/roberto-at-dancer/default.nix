@@ -26,6 +26,7 @@ in
     stateVersion = "26.05";
     packages = [
       pkgs.tmux
+      pkgs.vibefeld
       unlockKeyring
     ];
   };

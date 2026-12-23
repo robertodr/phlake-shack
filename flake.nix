@@ -150,6 +150,7 @@
                 (final: _prev: {
                   kenn-forge = final.callPackage ./pkgs/kenn-forge { };
                   oleafly = final.callPackage ./pkgs/oleafly { };
+                  vibefeld = final.callPackage ./pkgs/vibefeld { };
                 })
               ];
             })
@@ -202,7 +203,10 @@
         ];
       };
 
-      packages.${system}.oleafly = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/oleafly { };
+      packages.${system} = {
+        oleafly = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/oleafly { };
+        vibefeld = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/vibefeld { };
+      };
 
       devShells.${system}.default = nixpkgs.legacyPackages.${system}.mkShell {
         packages = [ preCommitCheck.config.package ] ++ preCommitCheck.enabledPackages;

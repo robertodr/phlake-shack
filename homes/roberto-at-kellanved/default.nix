@@ -6,6 +6,7 @@ in
   home.stateVersion = "24.11";
   home.packages = [
     pkgs.oleafly
+    pkgs.vibefeld
     (pkgs.llm-agents.t3code-desktop.override { inherit t3code; })
   ];
 
