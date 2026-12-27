@@ -25,6 +25,7 @@ in
     homeDirectory = "/home/roberto";
     stateVersion = "26.05";
     packages = [
+      pkgs.llm-agents.beads
       pkgs.tmux
       pkgs.vibefeld
       unlockKeyring

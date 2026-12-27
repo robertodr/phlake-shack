@@ -64,6 +64,7 @@ let
           installed agents.rtk
           && installed agents.annot
           && installed agents.plannotator
+          && installed agents.beads == (linux ? ${host})
           && installed agents.claude-code == claude
           && programs.codex.enable
           && programs.codex.package == agents.codex
