@@ -5,9 +5,9 @@
 `pkgs.llm-agents` is provided by a small overlay in `flake.nix`
 (`llmAgentsOverlay`) that exposes `llm-agents.packages.${system}` unchanged.
 Every agent tool (GitButler and `but`, Claude Code, ccstatusline, Copilot CLI,
-Codegraph, CodeRabbit CLI, Qmd, RTK, skills, Herdr, Pi) is therefore the exact
-derivation built by upstream CI against llm-agents' own locked nixpkgs, and is
-substituted from Numtide's cache instead of being compiled locally.
+Codegraph, CodeRabbit CLI, Mistral Vibe, Qmd, RTK, skills, Herdr, Pi) is therefore
+the exact derivation built by upstream CI against llm-agents' own locked nixpkgs,
+and is substituted from Numtide's cache instead of being compiled locally.
 
 This replaces `llm-agents.overlays.shared-nixpkgs`, which rebuilt the packages
 against the host package set: their derivation identities differed from

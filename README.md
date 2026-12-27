@@ -21,6 +21,22 @@ Routine updates never require reinstallation or formatting. See its runbook for
 maintenance checks and recovery, and the
 [package/cache notes](docs/development/binary-cache.md) for cache selections.
 
+## Mistral Vibe in T3 Code
+
+Kellanved and Dancer install `vibe` and `vibe-acp` through Home Manager's
+`programs.mistral-vibe` module. This setup leaves `~/.vibe/config.toml` unmanaged
+so Vibe can write its own settings. After switching, run `vibe --setup` as
+`roberto` on each host you want to use; over SSH on Dancer, choose device-code
+sign-in if prompted. Keep credentials out of Nix settings.
+
+No plugin is needed: T3 Code [supports local ACP agents](https://github.com/pingdotgg/t3code/blob/v0.1.18/docs/user/providers-acp.md).
+In the T3 Code environment for that host, go to **Settings → Providers → Add
+provider → Set up manually → Run a local command**. Name it **Mistral Vibe** and
+use `/etc/profiles/per-user/roberto/bin/vibe-acp` with no arguments. This uses the
+Nix-managed binary instead of downloading a separate copy from the ACP Registry.
+For Dancer, select the [paired environment](docs/hosts/dancer.md#t3-code-over-ssh)
+before adding the provider so Vibe runs and reads its credentials on Dancer.
+
 ## imperative actions
 * Activate the SSH agent in 1password
 * Enable system authentication in 1password

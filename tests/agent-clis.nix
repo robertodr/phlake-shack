@@ -81,6 +81,11 @@ let
             else
               !lib.any (p: lib.getName p == "claude-code") home.config.home.packages
           );
+        mistral-vibe =
+          programs.mistral-vibe.enable == (linux ? ${host})
+          && installed agents.mistral-vibe == programs.mistral-vibe.enable
+          && (!programs.mistral-vibe.enable || programs.mistral-vibe.package == agents.mistral-vibe)
+          && noTree ".vibe";
         code-mode =
           !(home.config.home.sessionVariables ? CLAUDE_CODE_EXPERIMENTAL_CODE_MODE)
           &&
@@ -295,6 +300,8 @@ pkgs.runCommand "agent-clis" { } ''
           ${lib.getExe home.config.programs.pi-coding-agent.package} --offline --no-session --mode rpc) | ${jq} -e '
             select(.command == "get_commands") | .data.commands | map(select(.name == "skill:sonar-quality-gate")) | length == 1'
         ${lib.getExe (sonarCli home)} --version | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+        ${lib.getExe' home.config.programs.mistral-vibe.package "vibe"} --version
+        ${lib.getExe' home.config.programs.mistral-vibe.package "vibe-acp"} --version
       ''
     ) linux
   )}

@@ -5,7 +5,7 @@ Dancer uses stock systemd-boot and **local, attended LUKS unlock**. Tailscale
 cannot provide access before the disk is unlocked. `dancer-manual-boot` is a
 compatibility alias for the same configuration, not a separate boot policy.
 
-Dancer manages Pi, Codex and Antigravity CLI, not Claude Code.
+Dancer manages Pi, Codex, Antigravity CLI, and Mistral Vibe, not Claude Code.
 
 ## SSH access
 
@@ -66,7 +66,8 @@ or token. Service stdout is discarded because `t3 serve` prints a startup
 pairing credential even when run non-interactively.
 
 Configure the remote environment's providers to use Dancer's installed `codex`
-and `agy`; T3's pairing is separate from provider sign-in. Settings, pairing
+and `agy`, or [add the local Vibe ACP command](../../README.md#mistral-vibe-in-t3-code).
+T3's pairing is separate from provider sign-in. Settings, pairing
 state and provider data live in Roberto's persistent home, not the Nix store.
 Update the server and provider binaries via Nix, not `t3 update`, `t3 up`, or
 `t3 service install`.

@@ -21,6 +21,7 @@ in
     claude-code.enable = true;
     codex.enable = true;
     antigravity-cli.enable = true;
+    mistral-vibe.enable = true;
     t3code = {
       enable = true;
       package = t3code;

@@ -70,9 +70,10 @@ in
 
     codex.enable = true;
     antigravity-cli.enable = true;
+    mistral-vibe.enable = true;
     t3code = {
       enable = true;
-      # Use the host's managed Codex and agy, not the package's bundled providers.
+      # Use providers from the host profile, not the package's bundled providers.
       package = pkgs.llm-agents.t3code.override { providerPackages = [ ]; };
       userSettings.enableProviderUpdateChecks = false;
       server = {
