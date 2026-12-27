@@ -114,7 +114,8 @@ pkgs.runCommand "agent-rtk-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
   activate_agy
   cmp before-agy "$settings"
   cmp before-agy-state "$state"
-  jq -e --arg inherited "$inherited" 'index($inherited) != null and length == (unique | length) and
+  jq -e --arg inherited "$inherited" --arg agy 'read_file(${agents.antigravity-cli})' '
+    index($inherited) != null and index($agy) != null and length == (unique | length) and
     all(.[]; test("^read_file\\(/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+\\)$"))' "$wanted"
   run() { "$@"; }
   activate_agy

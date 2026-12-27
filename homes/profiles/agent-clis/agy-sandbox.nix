@@ -16,9 +16,21 @@ let
   rules = pkgs.runCommand "agy-sandbox-runtime-rules.json" { } ''
     set -euo pipefail
     export LC_ALL=C
-    for bin in ${lib.getExe agy} ${pkgs.bashInteractive}/bin/bash ${lib.getExe pkgs.git} ${lib.getExe pkgs.llm-agents.rtk}; do
+    # llm-agents can ship bin/agy as a shell wrapper around this ELF.
+    # Keep using the public launcher at runtime; inspect only its payload here.
+    agy_elf=${lib.getExe agy}
+    if [[ -x ${agy}/bin/.agy-wrapped ]]; then
+      agy_elf=${agy}/bin/.agy-wrapped
+    fi
+    for bin in "$agy_elf" ${pkgs.bashInteractive}/bin/bash ${lib.getExe pkgs.git} ${lib.getExe pkgs.llm-agents.rtk}; do
       echo "$bin"
-      ${pkgs.glibc.bin}/bin/ldd "$bin" | awk '{for (i=1; i<=NF; i++) if ($i ~ /^\//) print $i; if ($0 ~ /not found/) exit 1}'
+      if ! ${pkgs.glibc.bin}/bin/ldd "$bin" | awk '
+        /=> not found/ { print > "/dev/stderr"; exit 1 }
+        { for (i=1; i<=NF; i++) if ($i ~ /^\//) print $i }
+      '; then
+        echo "Failed to resolve runtime libraries for $bin" >&2
+        exit 1
+      fi
     done | while read -r file; do
       echo "$file"
       realpath -e "$file"
