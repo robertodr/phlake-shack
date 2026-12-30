@@ -203,7 +203,10 @@
         ];
       };
 
+      packages.${darwinSystem}.b9s = darwinPkgs.callPackage ./pkgs/b9s { };
+
       packages.${system} = {
+        b9s = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/b9s { };
         oleafly = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/oleafly { };
         vibefeld = nixpkgs.legacyPackages.${system}.callPackage ./pkgs/vibefeld { };
       };
