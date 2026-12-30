@@ -31,8 +31,6 @@ in
       sandbox = true;
       allowed-users = [ "@users" ];
       trusted-users = [ "root" ];
-      keep-outputs = true;
-      keep-derivations = true;
       fallback = true;
       # trigger a garbage collection when the minimum free space drops below 1 GiB
       min-free = 1024 * 1024 * 1024;
